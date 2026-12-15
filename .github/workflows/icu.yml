@@ -30,6 +30,9 @@ jobs:
           path: |
             libicucore-pearos-x86_64.tar.gz
             report/exports.*
+            report/data.*
+            report/id.*
+            report/f-*.txt
             report/*.diff
             report/*.err
             report/apple.txt
