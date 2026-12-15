@@ -33,6 +33,8 @@ jobs:
             report/data.*
             report/id.*
             report/f-*.txt
+            report/icudiff
+            report/foundationdiff
             report/*.diff
             report/*.err
             report/apple.txt
