@@ -15,6 +15,8 @@
 #include <unicode/ubrk.h>
 #include <unicode/ucal.h>
 #include <unicode/uchar.h>
+#include <unicode/uclean.h>
+#include <unicode/icudataver.h>
 #include <unicode/ucnv.h>
 #include <unicode/ucol.h>
 #include <unicode/ucurr.h>
@@ -27,10 +29,11 @@
 #include <unicode/unorm2.h>
 #include <unicode/unum.h>
 #include <unicode/unumberformatter.h>
-#include <unicode/uplrules.h>
+#include <unicode/upluralrules.h>
 #include <unicode/uregex.h>
 #include <unicode/ureldatefmt.h>
 #include <unicode/ustring.h>
+#include <unicode/putil.h>
 #include <unicode/utrans.h>
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
@@ -190,7 +193,7 @@ static void names(const char *loc) {
 		U z(zones[i]);
 		UErrorCode e = U_ZERO_ERROR;
 		UTimeZone *tz = uatimezone_open(z.s, z.n, &e);
-		for (int t = UTIMEZONE_SHORT; t <= UTIMEZONE_GENERIC_LOCATION && U_SUCCESS(e); t++) {
+		for (int t = UTIMEZONE_SHORT; t <= UTIMEZONE_LONG_DST && U_SUCCESS(e); t++) {
 			UChar r[256];
 			UErrorCode e2 = U_ZERO_ERROR;
 			int32_t n = uatimezone_getDisplayName(tz, (UTimeZoneDisplayNameType)t, loc, r, 256, &e2);
@@ -270,9 +273,8 @@ static void regions() {
 	for (int i = 0; i < COUNT(prefs); i++) {
 		const char *p[] = {prefs[i]};
 		const char *use[16];
-		char buf[512];
 		UErrorCode e = U_ZERO_ERROR;
-		int32_t n = ualoc_localizationsToUse(p, 1, avail, COUNT(avail), use, 16, buf, sizeof(buf), &e);
+		int32_t n = ualoc_localizationsToUse(p, 1, avail, COUNT(avail), use, 16, &e);
 		printf("locs %s %d:", prefs[i], (int)e);
 		for (int j = 0; j < n; j++) printf(" %s", use[j]);
 		printf("\n");
