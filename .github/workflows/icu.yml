@@ -1,0 +1,36 @@
+name: icu
+
+on:
+  push:
+    paths: ['icu/**', '.github/workflows/icu.yml']
+  pull_request:
+    paths: ['icu/**', '.github/workflows/icu.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build libicucore.A.dylib and the data file
+        run: sh icu/build.sh "$PWD/work"
+      - name: Compare with Apple's libicucore
+        run: MINOS=26.0 sh icu/tests/run.sh "$PWD/work" "$PWD/report"
+      - name: Package
+        if: always()
+        run: tar -C work/dst -czf libicucore-pearos-x86_64.tar.gz . || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libicucore
+          path: |
+            libicucore-pearos-x86_64.tar.gz
+            report/exports.*
+            report/*.diff
+            report/*.err
+            report/apple.txt
+            report/ours.txt
