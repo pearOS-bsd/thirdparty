@@ -21,6 +21,26 @@ Use it for one program on a Mac or on pearOS:
 | items in the data file | 4992 of 4992 names (contents not compared item by item) |
 | on pearOS (FreeBSD 14.5 + darwinator + dyld), `icudiff` | 0 of 8385 lines differ from Apple's library in the same system |
 
+## On the Mac VM (macOS 26.7.2, SIP off, 2026-12-15)
+
+The test programs give the same lines as with Apple's library.  Finder, Dock,
+SystemUIServer, Spotlight, TextEdit, System Settings, Calendar and Calculator
+ran with our library loaded instead of Apple's (checked with `lsof`), without a
+new crash report, and a screenshot showed nothing different.  This was done for
+the running session only:
+
+    launchctl debug gui/$UID/com.apple.Finder --environment DYLD_LIBRARY_PATH=<dir>
+    launchctl kickstart -k gui/$UID/com.apple.Finder      # as root
+    open --env DYLD_LIBRARY_PATH=<dir> -a Calendar
+
+It needs `amfi_get_out_of_my_way=1`.  `launchctl setenv` alone did not reach
+the desktop programs.
+
+Do not set `ICU_DATA` for sandboxed programs: the sandbox denies a data file
+outside `/usr/share/icu`, and Calendar and Calculator then crash, with Apple's
+library too.  They ran with our code and the data file of the system.  Our data
+file ran under Finder, Dock and the other programs that are not sandboxed.
+
 ## Known differences
 
 * Built with the public SDK, so `LC_BUILD_VERSION` names that SDK.
