@@ -18,7 +18,8 @@ set -eu
 TAG=ICU-76142.5.1.200
 COMMIT=b7321cfa96c67c5985d04e0ae7fa0f5a95e29ba7
 
-WORK=${1:-$(cd "$(dirname "$0")" && pwd)/build}
+HERE=$(cd "$(dirname "$0")" && pwd)
+WORK=${1:-$HERE/build}
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
 ARCH=${ARCH:-x86_64}
@@ -45,13 +46,13 @@ TARGET="-arch $ARCH -mmacosx-version-min=$MINOS"
 VARIANT="-target $ARCH-apple-macos$MINOS -target-variant $ARCH-apple-ios$MINOS-macabi"
 DEFS="-DU_SHOW_CPLUSPLUS_API=1 -DU_SHOW_INTERNAL_API=1 -DU_TIMEZONE=timezone -DICU_DATA_DIR=\\\"/usr/share/icu\\\" -DU_TIMEZONE_FILES_DIR=\\\"/var/db/timezone/icutz\\\" -DU_TIMEZONE_PACKAGE=\\\"icutz44l\\\" -DUCONFIG_NO_MF2=1"
 HARD="-D_FORTIFY_SOURCE=2 -fstack-protector-strong -ftrivial-auto-var-init=zero"
-CFLAGS="$DEFS $HARD $TARGET -isysroot $SDK -Os -fno-exceptions -fvisibility=hidden"
+CFLAGS="-I$HERE/compat $DEFS $HARD $TARGET -isysroot $SDK -Os -fno-exceptions -fvisibility=hidden"
 CXXFLAGS="--std=c++17 $CFLAGS -fvisibility-inlines-hidden"
 
 mkdir -p "$OUT"
 cd "$OUT"
 if [ ! -f Makefile ]; then
-	CC="$CC" CXX="$CXX" CPPFLAGS="-DSTD_INSPIRED -isysroot $SDK -arch $ARCH" \
+	CC="$CC" CXX="$CXX" CPPFLAGS="-I$HERE/compat -DSTD_INSPIRED -isysroot $SDK -arch $ARCH" \
 	CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" \
 		"$S/runConfigureICU" MacOSX --srcdir="$S" --disable-renaming --disable-extras \
 		--disable-layout --disable-samples --disable-tests \
@@ -76,5 +77,7 @@ cp data/out/icudt78l.dat "$DST/usr/share/icu/"
 printf '44l' > "$DST/usr/share/icu/icutzformat.txt"
 cp "$S"/common/unicode/*.h "$S"/i18n/unicode/*.h "$S"/io/unicode/*.h "$DST/usr/local/include/unicode/"
 cp "$SRC/icu/LICENSE" "$DST/usr/share/icu/LICENSE.ICU"
+mkdir -p "$DST/System/Library/FeatureFlags/Domain"
+cp "$SRC/apple/featureFlags/ICU.plist" "$DST/System/Library/FeatureFlags/Domain/"
 
 ls -l "$DST/usr/lib/libicucore.A.dylib" "$DST/usr/share/icu/icudt78l.dat"
