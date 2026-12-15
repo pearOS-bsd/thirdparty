@@ -11,6 +11,11 @@ build time:
 | licence | Unicode License V3 and the other notices in `icu/LICENSE` of that tree |
 | local changes | none |
 
+`build.sh` also replaces four time zone files of `source/data/misc` with the
+ones of tz 2026f from https://github.com/unicode-org/icu-data
+(commit `6eac2f4d349d9f4a0825103bb41845d8e5ab7add`, `tzdata/icunew/2026f/44`,
+Unicode License V3).
+
 The autoconf helpers of the upstream tree (`config.guess`, `config.sub`) are
 GPL with the autoconf exception.  They run while configuring, are not stored
 here and are not part of any output file.

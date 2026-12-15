@@ -17,6 +17,10 @@ set -eu
 
 TAG=ICU-76142.5.1.200
 COMMIT=b7321cfa96c67c5985d04e0ae7fa0f5a95e29ba7
+# Time zone rules newer than the ones in the tree (Apple does the same from its
+# SDK).  Unicode License V3.
+TZ_VERSION=2026f
+TZ_COMMIT=6eac2f4d349d9f4a0825103bb41845d8e5ab7add
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${1:-$HERE/build}
@@ -35,6 +39,10 @@ if [ -d "$SRC/.git" ]; then
 	[ "$got" = "$COMMIT" ] || { echo "wrong source revision: $got" >&2; exit 1; }
 fi
 S=$SRC/icu/icu4c/source
+for f in zoneinfo64.txt metaZones.txt timezoneTypes.txt windowsZones.txt; do
+	curl -fsSL --retry 3 -o "$S/data/misc/$f" \
+		"https://raw.githubusercontent.com/unicode-org/icu-data/$TZ_COMMIT/tzdata/icunew/$TZ_VERSION/44/$f"
+done
 
 OUT=$WORK/obj
 DST=$WORK/dst
