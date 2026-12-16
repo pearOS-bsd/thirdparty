@@ -1,0 +1,51 @@
+name: icu
+
+on:
+  push:
+    paths: ['icu/**', '.github/workflows/icu.yml']
+  pull_request:
+    paths: ['icu/**', '.github/workflows/icu.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the release of the data file (workflow_dispatch only)
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build libicucore.A.dylib and the data file
+        run: sh icu/build.sh "$PWD/work"
+      - name: Compare with Apple's libicucore
+        run: MINOS=26.0 sh icu/tests/run.sh "$PWD/work" "$PWD/report"
+      - name: Package
+        if: always()
+        run: tar -C work/dst -czf libicucore-pearos-x86_64.tar.gz . || true
+      - name: Data file for the image (little-endian, same on every system)
+        run: tar -C work/dst/usr/share -czf icu-data-78.1.tar.gz icu
+      - name: Publish the data file as release icu-78.1
+        if: github.event_name == 'workflow_dispatch' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view icu-78.1 >/dev/null 2>&1 || gh release create icu-78.1 --title "ICU 78.1 data and libicucore" --notes "Built by the icu workflow from Apple's ICU-76142.5.1.200. icu-data-78.1.tar.gz holds icu/icudt78l.dat and icu/icutzformat.txt (what the image installs as /usr/share/icu); libicucore-pearos-x86_64.tar.gz holds the dylib for macOS."
+          gh release upload icu-78.1 icu-data-78.1.tar.gz libicucore-pearos-x86_64.tar.gz --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libicucore
+          path: |
+            libicucore-pearos-x86_64.tar.gz
+            icu-data-78.1.tar.gz
+            report/exports.*
+            report/data.*
+            report/id.*
+            report/f-*.txt
+            report/icudiff
+            report/foundationdiff
+            report/*.diff
+            report/*.err
+            report/apple.txt
+            report/ours.txt
