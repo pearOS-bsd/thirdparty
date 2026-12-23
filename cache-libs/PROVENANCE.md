@@ -25,6 +25,9 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libcmark-gfm | swiftlang/swift-cmark, branch gfm | 0.29.0.gfm.13 | 437611671145d47e6d9679761b8a5987766f4ae5 | BSD-2 |
 | libbsm.0 | apple-oss-distributions/OpenBSM | OpenBSM-21 | bb0681420e99d447f466ba70d38589213bb69fea | BSD-3 |
 | libpam.2 | apple-oss-distributions/OpenPAM | OpenPAM-35 | 4109ed3e83de0ff27e0e5b8a2be9cf911ffda483 | BSD-3 |
+| libcrypto.46, libssl.48 | LibreSSL release (openbsd.org) | 3.3.6 | 3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a | OpenSSL / ISC |
+| libmecab | taku910/mecab | 0.996 | 61b90ba6e669dc2d7d533d4a80d206f3b31d52b1 | BSD (of its three) |
+| intarray, csv in libsqlite3 | sqlite/sqlite | version-3.51.0 | sqlite-ext.sha256 | public domain |
 
 Headers only, at build time: apple-oss-distributions/xnu `xnu-12377.121.6` (APSL 2.0),
 CommonCrypto `CommonCrypto-600035` (APSL 2.0), ICU `ICU-76142.5.1.200` (Unicode licence).

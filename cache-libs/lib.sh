@@ -72,7 +72,15 @@ cc_all() {
 link() {
 	name=$1; od=$2; cur=$3; compat=$4; shift 4
 	mkdir -p "$DST/usr/lib" "$WORK/report"
-	"$NM" -g -U -j "$od"/*.o | grep -v ':$' | grep . | LC_ALL=C sort -u > "$WORK/report/$name.defined"
+	objs=""; arch_objs=""
+	for o_ in "$od"/*.o "$od"/*.a; do
+		case $o_ in
+		*"*"*) ;;
+		*.a) objs="$objs -Wl,-force_load,$o_"; arch_objs="$arch_objs $o_" ;;
+		*) objs="$objs $o_"; arch_objs="$arch_objs $o_" ;;
+		esac
+	done
+	"$NM" -g -U -j $arch_objs | grep -v ':$' | grep . | LC_ALL=C sort -u > "$WORK/report/$name.defined"
 	LC_ALL=C sort -u "$HERE/exports/$name.exp" > "$WORK/report/$name.apple"
 	LC_ALL=C comm -12 "$WORK/report/$name.defined" "$WORK/report/$name.apple" > "$WORK/report/$name.export"
 	LC_ALL=C comm -13 "$WORK/report/$name.defined" "$WORK/report/$name.apple" > "$WORK/report/$name.missing"
@@ -81,7 +89,7 @@ link() {
 	[ -n "$compat" ] && v="$v -compatibility_version $compat"
 	"$CC" $BASEFLAGS -dynamiclib -dead_strip $v -install_name "/usr/lib/$name.dylib" \
 		-Wl,-exported_symbols_list,"$WORK/report/$name.export" \
-		-o "$DST/usr/lib/$name.dylib" "$od"/*.o "$@" || die "link failed: $name"
+		-o "$DST/usr/lib/$name.dylib" $objs "$@" || die "link failed: $name"
 	codesign -f -s - "$DST/usr/lib/$name.dylib" 2>/dev/null
 	printf '%s exports %s of %s\n' "$name" "$(wc -l < "$WORK/report/$name.export" | tr -d ' ')" \
 		"$(wc -l < "$WORK/report/$name.apple" | tr -d ' ')" | tee "$WORK/report/$name.summary"

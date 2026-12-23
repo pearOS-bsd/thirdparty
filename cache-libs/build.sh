@@ -95,7 +95,15 @@ b_sqlite() {
 		ENABLE_UPDATE_DELETE_LIMIT OMIT_AUTORESET OMIT_LOAD_EXTENSION SYSTEM_MALLOC USE_URI; do
 		fl0="$fl0 -DSQLITE_$o"
 	done
-	cc_all "$WORK/obj/sqlite" "$fl0 -I$S" "$S/sqlite3.c"
+	# intarray and csv are in SQLite's source tree, outside the amalgamation (both public domain)
+	mkdir -p "$WORK/obj/sqlite.ext"
+	for f in src/test_intarray.c src/test_intarray.h ext/misc/csv.c; do
+		curl -fsSL --retry 3 -o "$WORK/obj/sqlite.ext/$(basename $f)" "https://raw.githubusercontent.com/sqlite/sqlite/version-3.51.0/$f" || die "no $f"
+	done
+	(cd "$WORK/obj/sqlite.ext" && shasum -a 256 -c "$HERE/sqlite-ext.sha256" >/dev/null) || die "sqlite extension sources differ"
+	rm -rf "$WORK/obj/sqlite"
+	cc_all "$WORK/obj/sqlite" "$fl0 -fblocks -DSQLITE_ENABLE_CARRAY -I$S -I$WORK/obj/sqlite.ext" "$HERE/compat/sqlite_apple.c"
+	cc_all "$WORK/obj/sqlite" "-DSQLITE_CORE -I$S" "$WORK/obj/sqlite.ext/csv.c"
 	link libsqlite3 "$WORK/obj/sqlite" 382 9.0.0
 	echo "SQLite is in the public domain: https://www.sqlite.org/copyright.html" > "$DST/usr/share/doc/cache-libs/sqlite.LICENSE"
 }
@@ -314,7 +322,14 @@ b_cmark() {
 b_libbsm() {
 	apple_src OpenBSM OpenBSM-21 bb0681420e99d447f466ba70d38589213bb69fea
 	ob=$S/openbsm
-	pbx "$WORK/obj/libbsm" "-DHAVE_CONFIG_H -D__APPLE_API_PRIVATE -I$ob -I$ob/libbsm -I$ob/sys" "$S/OpenBSM.xcodeproj" bsm.0
+	f_bsm="-DHAVE_CONFIG_H -D__APPLE_API_PRIVATE -I$ob -I$ob/libbsm -I$ob/sys"
+	pbx "$WORK/obj/libbsm" "$f_bsm" "$S/OpenBSM.xcodeproj" bsm.0
+	# bsm_audit.c and bsm_io.c are built inside compat/bsm_apple.c, which adds the calls that need their internals
+	rm -f "$WORK/obj/libbsm/bsm_audit.o" "$WORK/obj/libbsm/bsm_io.o"
+	for part in AUDIT IO; do
+		"$CC" $BASEFLAGS -Os -w $f_bsm -DPEAR_WITH_$part -c "$HERE/compat/bsm_apple.c" -o "$WORK/obj/libbsm/pear_$part.o" || die "bsm_apple $part"
+	done
+	cc_all "$WORK/obj/libbsm" "$f_bsm" "$HERE/compat/bsm_apple.c"
 	link libbsm.0 "$WORK/obj/libbsm" 1.0.0 1.0.0
 	alias_lib libbsm.0 libbsm
 	licence openbsm "$ob/LICENSE"
@@ -332,10 +347,63 @@ b_libpam() {
 	licence openpam "$ob/LICENSE"
 }
 
+# static_make SOURCE BUILDDIR TARGETDIR... : configure and make static libraries (linked here with force_load).
+static_make() {
+	as=$1; ab=$2; shift 2
+	rm -rf "$ab"; mkdir -p "$ab"
+	(cd "$ab" && "$as/configure" CC="$CC" CXX="$CXX" CFLAGS="$BASEFLAGS -Os -w" CXXFLAGS="$BASEFLAGS -Os -w ${CXXSTD:-}" $CONF > configure.log 2>&1) || die "configure failed: $ab/configure.log"
+	for d in "$@"; do make -C "$ab/$d" -j"$JOBS" > "$ab/make-$(basename "$d").log" 2>&1 || { grep -m5 error "$ab/make-$(basename "$d").log" >&2; die "make failed: $ab $d"; }; done
+}
+
+# LibreSSL 3.3.6, the version Apple's curl reports ("LibreSSL/3.3.6"): libcrypto.46, libssl.48.
+b_libressl() {
+	tar_src libressl https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-3.3.6.tar.gz \
+		3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a
+	ab=$WORK/obj/libressl.build
+	CONF="--enable-static --disable-shared --disable-tests --disable-dependency-tracking --with-openssldir=/private/etc/ssl" static_make "$S" "$ab" crypto ssl
+	mkdir -p "$WORK/obj/crypto" "$WORK/obj/ssl"
+	cp "$ab/crypto/.libs/libcrypto.a" "$WORK/obj/crypto/"; cp "$ab/ssl/.libs/libssl.a" "$WORK/obj/ssl/"
+	cc_all "$WORK/obj/crypto" "-I$ab/include -I$S/include" "$HERE/compat/sha_legacy.c"
+	link libcrypto.46 "$WORK/obj/crypto" 47.2.0 47.0.0
+	link libssl.48 "$WORK/obj/ssl" 49.2.0 49.0.0 "$DST/usr/lib/libcrypto.46.dylib"
+	licence libressl "$S/COPYING"
+}
+
+# MeCab: upstream taku910/mecab (BSD among its three licences).
+b_mecab() {
+	git_src mecab master 61b90ba6e669dc2d7d533d4a80d206f3b31d52b1 https://github.com/taku910/mecab.git
+	od=$WORK/obj/mecab; rm -rf "$od"
+	fl0="-std=gnu++11 -DDIC_VERSION=102 -DVERSION=\"0.996\" -DPACKAGE=\"mecab\" -DMECAB_DEFAULT_RC=\"/usr/local/etc/mecabrc\""
+	for d in HAVE_ICONV HAVE_DIRENT_H HAVE_FCNTL_H HAVE_STDINT_H HAVE_SYS_MMAN_H HAVE_SYS_STAT_H HAVE_SYS_TYPES_H HAVE_UNISTD_H \
+		HAVE_MMAP HAVE_OPENDIR HAVE_GETENV HAVE_PTHREAD_H HAVE_OSX_ATOMIC_OPS MECAB_USE_THREAD ICONV_CONST=; do
+		case $d in *=) fl0="$fl0 -D$d" ;; *) fl0="$fl0 -D$d=1" ;; esac
+	done
+	for f in "$S"/mecab/src/*.cpp; do
+		case $(basename "$f") in mecab-*.cpp|test_*.cpp|make_*.cpp) continue ;; esac
+		cc_all "$od" "$fl0 -I$S/mecab/src" "$f"
+	done
+	link libmecab "$od" 1019.0.0 1.0.0 -liconv -lc++
+	licence mecab "$S/mecab/BSD"
+}
+
+# libcups: Apple's cups project.
+b_cups() {
+	apple_src cups cups-522.4 1ad81db3e0d8d58e4059316b7901622c186f4970
+	b_need libz.1
+	ab=$WORK/obj/cups.build
+	rm -rf "$ab"; cp -R "$S/cups" "$ab"
+	(cd "$ab" && ./configure CC="$CC" CXX="$CXX" CFLAGS="$BASEFLAGS -Os -w -I$HERE/compat" --enable-static --disable-shared > configure.log 2>&1 &&
+		make -C cups -j"$JOBS" libcups.a > make.log 2>&1) || { grep -m5 error "$ab/make.log" >&2; die "cups build failed: $ab"; }
+	mkdir -p "$WORK/obj/cups"; cp "$ab/cups/libcups.a" "$WORK/obj/cups/"
+	link libcups.2 "$WORK/obj/cups" 2.14.0 2.0.0 "$DST/usr/lib/libz.1.dylib" -lresolv -liconv -framework CoreFoundation -framework Security -framework SystemConfiguration -framework Kerberos -framework GSS
+	alias_lib libcups.2 libcups
+	licence cups "$S/cups/LICENSE"
+}
+
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups"
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"
