@@ -121,8 +121,10 @@ b_ncurses() {
 			"$CC" $BASEFLAGS -w $fl0 -I"$gen" "$S/ncurses/ncurses/tinfo/make_keys.c" -o "$gen/make_keys" || die "make_keys"
 			"$CC" $BASEFLAGS -w $fl0 -I"$gen" "$S/ncurses/ncurses/tinfo/make_hash.c" -o "$gen/make_hash" || die "make_hash"
 		fi
+		# the scripts ask for Apple's internal SDK
+		sed 's/macosx\.internal/macosx/g' "$S/xcodescripts/$sh.sh" > "$gen/$sh.sh"
 		(cd "$gen" && PROJECT_DIR="$S" BUILT_PRODUCTS_DIR="$gen" PLATFORM_NAME=macosx SDKROOT="$SDK" \
-			sh "$S/xcodescripts/$sh.sh" > "$gen/$sh.log" 2>&1) || die "ncurses $sh failed: $gen/$sh.log"
+			sh "$gen/$sh.sh" > "$gen/$sh.log" 2>&1) || { tail -20 "$gen/$sh.log" >&2; die "ncurses $sh failed: $gen/$sh.log"; }
 	done
 	fl0="$fl0 -I$gen"
 	for p in ncurses form menu panel; do
@@ -251,10 +253,74 @@ b_libutil() {
 	licence libutil "$S/humanize_number.c"
 }
 
+# auto_make SOURCE BUILDDIR SUBDIR [configure flags...]: configure and make, shared library only.
+auto_make() {
+	as=$1; ab=$2; sub=$3; shift 3
+	rm -rf "$ab"; mkdir -p "$ab"
+	(cd "$ab" && "$as/configure" CC="$CC" CFLAGS="$BASEFLAGS -Os" --disable-static --enable-shared \
+		--disable-dependency-tracking "$@" > configure.log 2>&1 && make -j"$JOBS" -C "$sub" > make.log 2>&1) || die "build failed: $ab"
+}
+
+# Apple's pcre project holds upstream's release tarballs: PCRE 8.44 and PCRE2 10.42.
+b_pcre() {
+	apple_src pcre pcre-21 e8f9aec0843602cd4283570daa5caac7c35bc724
+	mkdir -p "$WORK/obj/pcre.src"
+	tar -C "$WORK/obj/pcre.src" -xjf "$S/pcre-8.44.tar.bz2" && tar -C "$WORK/obj/pcre.src" -xjf "$S/pcre2-10.42.tar.bz2" || die "pcre tarballs"
+	P=$WORK/obj/pcre.src/pcre-8.44
+	auto_make "$P" "$WORK/obj/pcre.build" . --enable-unicode-properties --disable-cpp
+	mkdir -p "$WORK/obj/pcre0" "$WORK/obj/pcreposix"
+	cp "$WORK"/obj/pcre.build/.libs/libpcre_la-*.o "$WORK/obj/pcre0/"
+	cp "$WORK"/obj/pcre.build/.libs/libpcreposix_la-*.o "$WORK/obj/pcreposix/"
+	link libpcre.0 "$WORK/obj/pcre0" 1.1 1
+	alias_lib libpcre.0 libpcre
+	link libpcreposix.0 "$WORK/obj/pcreposix" 1 1 "$DST/usr/lib/libpcre.0.dylib"
+	alias_lib libpcreposix.0 libpcreposix
+	licence pcre "$P/LICENCE"
+	P=$WORK/obj/pcre.src/pcre2-10.42
+	auto_make "$P" "$WORK/obj/pcre2.build" .
+	mkdir -p "$WORK/obj/pcre2" "$WORK/obj/pcre2posix"
+	cp "$WORK"/obj/pcre2.build/src/.libs/libpcre2_8_la-*.o "$WORK/obj/pcre2/" 2>/dev/null || cp "$WORK"/obj/pcre2.build/.libs/libpcre2_8_la-*.o "$WORK/obj/pcre2/"
+	cp "$WORK"/obj/pcre2.build/src/.libs/libpcre2_posix_la-*.o "$WORK/obj/pcre2posix/" 2>/dev/null || cp "$WORK"/obj/pcre2.build/.libs/libpcre2_posix_la-*.o "$WORK/obj/pcre2posix/"
+	link libpcre2-8.0 "$WORK/obj/pcre2" "" ""
+	alias_lib libpcre2-8.0 libpcre2-8
+	link libpcre2-posix.3 "$WORK/obj/pcre2posix" "" "" "$DST/usr/lib/libpcre2-8.0.dylib"
+	alias_lib libpcre2-posix.3 libpcre2-posix
+	licence pcre2 "$P/LICENCE"
+}
+
+# nghttp2: upstream's release of the version the Mac reports (nghttp2_version() = 1.68.1).
+b_nghttp2() {
+	tar_src nghttp2 https://github.com/nghttp2/nghttp2/releases/download/v1.68.1/nghttp2-1.68.1.tar.gz \
+		ceb434c1f9dfe2a9d305b6b797786fb9227484dfa88508d14ca1c50263db55d3
+	ac_cv_type_uid_t=yes auto_make "$S" "$WORK/obj/nghttp2.build" lib --enable-lib-only
+	mkdir -p "$WORK/obj/nghttp2"; cp "$WORK"/obj/nghttp2.build/lib/.libs/*.o "$WORK/obj/nghttp2/"
+	link libapple_nghttp2 "$WORK/obj/nghttp2" 1.68.1 1
+	licence nghttp2 "$S/COPYING"
+}
+
+# cmark-gfm: upstream's release of the version the Mac reports (0.29.0.gfm.13).  CMake is not
+# part of the command line tools: the three generated headers are written here.
+b_cmark() {
+	tar_src cmark https://github.com/github/cmark-gfm/archive/refs/tags/0.29.0.gfm.13.tar.gz \
+		5abc61798ebd9de5660bc076443c07abad2b8d15dbc11094a3a79644b8ad243a
+	gen=$WORK/obj/cmark.gen; od=$WORK/obj/cmark
+	rm -rf "$gen" "$od"; mkdir -p "$gen"
+	printf '#include <stdbool.h>\n#define HAVE___ATTRIBUTE__\n#define CMARK_ATTRIBUTE(list) __attribute__ (list)\n#define CMARK_INLINE inline\n' > "$gen/config.h"
+	printf '#define CMARK_GFM_VERSION ((0 << 24) | (29 << 16) | (0 << 8) | 13)\n#define CMARK_GFM_VERSION_STRING "0.29.0.gfm.13"\n' > "$gen/cmark-gfm_version.h"
+	printf '#define CMARK_GFM_EXPORT __attribute__((visibility("default")))\n' > "$gen/cmark-gfm_export.h"
+	cp "$gen/cmark-gfm_export.h" "$gen/cmark-gfm-extensions_export.h"
+	for f in "$S"/src/*.c "$S"/extensions/*.c; do
+		case $f in */src/main.c) continue ;; esac
+		cc_all "$od" "-I$gen -I$S/src -I$S/extensions" "$f"
+	done
+	link libcmark-gfm "$od" "" ""
+	licence cmark-gfm "$S/COPYING"
+}
+
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark"
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"

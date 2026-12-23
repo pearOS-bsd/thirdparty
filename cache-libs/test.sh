@@ -30,7 +30,11 @@ libxslt:libxslt.1:-I$SDK/usr/include/libxml2 -lxslt -lexslt -lxml2
 libarchive:libarchive.2:-larchive
 xar:libxar.1:-lxar
 libpcap:libpcap.A:-lpcap
-libutil:libutil:-lutil"
+libutil:libutil:-lutil
+pcre:libpcre.0:-lpcreposix -lpcre
+pcre2:libpcre2-8.0:-lpcre2-posix -lpcre2-8
+nghttp2:libapple_nghttp2:-lapple_nghttp2
+cmark:libcmark-gfm:-lcmark-gfm"
 
 status=0
 printf '%s\n' "$LIST" > "$T/list"
