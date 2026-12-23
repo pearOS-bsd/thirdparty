@@ -240,7 +240,7 @@ b_libpcap() {
 	xcrun flex -Ppcap_ --header-file="$gen/scanner.h" --nounput -o"$gen/scanner.c" "$S/libpcap/scanner.l" || die "flex"
 	cc_all "$WORK/obj/libpcap" "-DHAVE_CONFIG_H -D__APPLE_USE_RFC_3542 -DPRIVATE -I$gen -I$WORK/xnu/bsd -I$S/libpcap" "$gen/grammar.c" "$gen/scanner.c"
 	pbx "$WORK/obj/libpcap" "-include $HERE/compat/pcap_private.h -I$gen -DPRIVATE -I$WORK/xnu/bsd -DHAVE_CONFIG_H -D__APPLE_USE_RFC_3542 -I$S/libpcap" "$S/libpcap.xcodeproj" libpcap
-	link libpcap.A "$WORK/obj/libpcap" "" ""
+	link libpcap.A "$WORK/obj/libpcap" 1.0.0 1.0.0
 	alias_lib libpcap.A libpcap
 	licence libpcap "$S/libpcap/LICENSE"
 }
@@ -248,7 +248,7 @@ b_libpcap() {
 b_libutil() {
 	apple_src libutil libutil-73 0f4264d617b0a94d8905521fa444e2aa215f0a4d
 	pbx "$WORK/obj/libutil" "-I$S" "$S/libutil.xcodeproj" util
-	link libutil "$WORK/obj/libutil" "" "" -lc++
+	link libutil "$WORK/obj/libutil" 1.0.0 1.0.0 -lc++
 	alias_lib libutil libutil1.0
 	licence libutil "$S/humanize_number.c"
 }
@@ -281,9 +281,9 @@ b_pcre() {
 	mkdir -p "$WORK/obj/pcre2" "$WORK/obj/pcre2posix"
 	cp "$WORK"/obj/pcre2.build/src/.libs/libpcre2_8_la-*.o "$WORK/obj/pcre2/" 2>/dev/null || cp "$WORK"/obj/pcre2.build/.libs/libpcre2_8_la-*.o "$WORK/obj/pcre2/"
 	cp "$WORK"/obj/pcre2.build/src/.libs/libpcre2_posix_la-*.o "$WORK/obj/pcre2posix/" 2>/dev/null || cp "$WORK"/obj/pcre2.build/.libs/libpcre2_posix_la-*.o "$WORK/obj/pcre2posix/"
-	link libpcre2-8.0 "$WORK/obj/pcre2" "" ""
+	link libpcre2-8.0 "$WORK/obj/pcre2" 12.2.0 12.0.0
 	alias_lib libpcre2-8.0 libpcre2-8
-	link libpcre2-posix.3 "$WORK/obj/pcre2posix" "" "" "$DST/usr/lib/libpcre2-8.0.dylib"
+	link libpcre2-posix.3 "$WORK/obj/pcre2posix" 4.4.0 4.0.0 "$DST/usr/lib/libpcre2-8.0.dylib"
 	alias_lib libpcre2-posix.3 libpcre2-posix
 	licence pcre2 "$P/LICENCE"
 }
@@ -313,7 +313,7 @@ b_cmark() {
 		case $f in */src/main.c) continue ;; esac
 		cc_all "$od" "-I$gen -I$S/src -I$S/extensions" "$f"
 	done
-	link libcmark-gfm "$od" "" ""
+	link libcmark-gfm "$od" 1.0.0 1.0.0
 	licence cmark-gfm "$S/COPYING"
 }
 
