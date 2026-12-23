@@ -1,0 +1,35 @@
+name: langid
+
+on:
+  push:
+    paths: ['langid/**', '.github/workflows/langid.yml']
+  pull_request:
+    paths: ['langid/**', '.github/workflows/langid.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Writer and reader model
+        run: python3 langid/tests/selftest.py
+      - name: numpy
+        run: sudo apt-get install -y python3-numpy
+      - name: Fetch the open corpora and train
+        run: python3 langid/train.py "$PWD/work" langid.inv
+      - name: Accuracy on text the training did not see (model of the reader; Apple's reader needs a Mac)
+        run: |
+          python3 langid/testset.py work test.tsv
+          python3 langid/measure.py model langid.inv test.tsv | tee accuracy.txt
+          awk '/^  all +all /{v=$NF; sub("%","",v); if (v+0 < 90) exit 1}' accuracy.txt
+      - name: Package
+        run: python3 langid/package.py langid.inv langid-data.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: langid-data
+          path: |
+            langid-data.tar.gz
+            accuracy.txt
+            work/sources.sha256

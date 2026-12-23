@@ -1,0 +1,11 @@
+langid.inv (pearOS) - language identification weights
+
+The file holds weights computed by pearOS from the following text collections.  It is distributed under the
+Creative Commons Attribution 2.0 France licence (CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/).
+
+  Tatoeba sentences, (c) the Tatoeba contributors, https://tatoeba.org - CC BY 2.0 FR
+  Mozilla Common Voice sentence texts, https://github.com/common-voice/common-voice (server/data) - CC0 1.0
+  OpenCC character table STCharacters.txt, https://github.com/BYVoid/OpenCC - Apache-2.0
+    (used to write Simplified Chinese training sentences in Traditional characters)
+
+No data of Apple's langid.inv is in it.  The builder: https://github.com/pearOS-bsd/thirdparty/tree/main/langid
