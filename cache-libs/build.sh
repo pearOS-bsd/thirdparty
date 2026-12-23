@@ -395,6 +395,7 @@ b_cups() {
 	(cd "$ab" && ./configure CC="$CC" CXX="$CXX" CFLAGS="$BASEFLAGS -Os -w -I$HERE/compat -I$HERE/compat/cups" --enable-static --disable-shared > configure.log 2>&1 &&
 		make -C cups -j"$JOBS" libcups.a > make.log 2>&1) || { grep -m5 error "$ab/make.log" >&2; die "cups build failed: $ab"; }
 	mkdir -p "$WORK/obj/cups"; cp "$ab/cups/libcups.a" "$WORK/obj/cups/"
+	cc_all "$WORK/obj/cups" "-I$ab" "$HERE/compat/cups_apple.c"
 	link libcups.2 "$WORK/obj/cups" 2.14.0 2.0.0 "$DST/usr/lib/libz.1.dylib" -lresolv -liconv -framework CoreFoundation -framework Security -framework SystemConfiguration -framework Kerberos -framework GSS
 	alias_lib libcups.2 libcups
 	licence cups "$S/cups/LICENSE"

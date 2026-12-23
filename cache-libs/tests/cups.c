@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <cups/cups.h>
+#include <dlfcn.h>
 int main(void) {
 	char b[256], scheme[32], user[64], host[64], res[128]; int port = 0;
 	const char *u[] = { "ipp://joe@print.example:631/printers/a%20b?x=1", "https://[::1]/admin", "socket://h:9100", "bad uri" };
@@ -29,5 +30,10 @@ int main(void) {
 	printf("%d %s\n", cupsArrayCount(ar), (char *)cupsArrayFirst(ar));
 	for (int e = 0; e < 8; e++) printf("%s|", ippErrorString((ipp_status_t)(0x400 + e)));
 	printf("\n");
+	int (*scheme_of)(const char *, char *, int) = (int (*)(const char *, char *, int))dlsym(RTLD_DEFAULT, "httpSchemeFromURI");
+	const char *(*clean)(void *, const char *) = (const char *(*)(void *, const char *))dlsym(RTLD_DEFAULT, "_cupsSanitizedMessageLookup");
+	const char *x[] = { "ipp://h/p", "//h/p", "/tmp/a", "HTTP-x+y.z:rest", "noscheme", ".x:y", "a b:c", "abcdefghijklmnop:x", "x" };
+	for (int i = 0; i < 9; i++) { char sc[10] = ""; int r = scheme_of(x[i], sc, sizeof sc); printf("%d %s\n", r, sc); }
+	printf("%s\n", clean(NULL, "a key"));
 	return 0;
 }
