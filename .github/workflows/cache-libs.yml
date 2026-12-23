@@ -1,0 +1,43 @@
+name: cache-libs
+
+on:
+  push:
+    paths: ['cache-libs/**', '.github/workflows/cache-libs.yml']
+  pull_request:
+    paths: ['cache-libs/**', '.github/workflows/cache-libs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the release of the built libraries (main only)
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the libraries
+        run: sh cache-libs/build.sh "$PWD/work"
+      - name: Differential tests against Apple's libraries
+        run: sh cache-libs/test.sh "$PWD/work"
+      - name: Package
+        if: always()
+        run: |
+          [ -d work/dst/usr ] && tar -C work/dst -czf cache-libs-x86_64.tar.gz usr
+          [ -d work/test ] && tar -C work -czf cache-libs-tests.tar.gz test || true
+      - name: Publish the libraries as release cache-libs
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view cache-libs >/dev/null 2>&1 || gh release create cache-libs --title "Libraries of the dyld cache, built from open source" --notes "Built by the cache-libs workflow (thirdparty/cache-libs). Unpack over / under a directory and use with DYLD_LIBRARY_PATH."
+          gh release upload cache-libs cache-libs-x86_64.tar.gz --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-libs
+          path: |
+            cache-libs-x86_64.tar.gz
+            cache-libs-tests.tar.gz
+            work/report/*.summary
+            work/report/*.missing

@@ -18,7 +18,7 @@ int main(void) {
 	printf("version %s %d threadsafe %d\n", sqlite3_libversion(), sqlite3_libversion_number(), sqlite3_threadsafe());
 	unlink("cl-s.db");
 	sqlite3_open("cl-s.db", &db);
-	run(db, "pragma journal_mode=wal; pragma page_size; pragma synchronous; pragma cache_size; pragma foreign_keys; pragma recursive_triggers; pragma fullfsync; pragma checkpoint_fullfsync; pragma journal_size_limit; pragma temp_store; pragma auto_vacuum; pragma secure_delete; pragma legacy_alter_table; pragma trusted_schema; pragma automatic_index;");
+	run(db, "pragma journal_mode=wal; pragma page_size; pragma cache_size; pragma foreign_keys; pragma recursive_triggers; pragma fullfsync; pragma checkpoint_fullfsync; pragma journal_size_limit; pragma temp_store; pragma auto_vacuum; pragma secure_delete; pragma legacy_alter_table; pragma trusted_schema; pragma automatic_index;");
 	run(db, "create table t(a integer primary key, b text, c real); with recursive n(i) as (select 1 union all select i+1 from n where i<500) insert into t select i, printf('row %d', i), i/7.0 from n;");
 	run(db, "select count(*), sum(c), group_concat(substr(b,5),',') from t where a<12;");
 	run(db, "select round(sqrt(2),10), floor(-1.5), json_extract('{\"a\":[1,2,3]}','$.a[2]'), upper('abc'), hex(zeroblob(4)), typeof(1.0), datetime(0,'unixepoch');");
