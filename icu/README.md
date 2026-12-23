@@ -47,7 +47,22 @@ file ran under Finder, Dock and the other programs that are not sandboxed.
 * Signed ad hoc, not by Apple.
 * x86_64 only.  Apple's file in the shared cache is x86_64h, and arm64e on
   Apple silicon.
-* The data file is not byte identical to Apple's.
+* The data file is not byte identical to Apple's (35 444 512 bytes, Apple's file 35 444 880).  Item by item
+  (`tests/datcompare.py`, 2026-12-23, macOS 26.7.2 build 25G332): 4992 of 4992 items exist on both sides and 4987
+  are byte identical.  The five that differ:
+  * `zoneinfo64.res`, `metaZones.res`, `timezoneTypes.res`, `windowsZones.res`: Apple's file holds tz 2025b, ours
+    2026f.  A Mac uses 2026f too, from `/var/db/timezone/icutz/icutz44l.dat` (a system update asset), so the answers
+    are the same as ours (checked below).
+  * `brkitr/thaidict.dict`: same size, different bytes.  Read key by key with ICU's `BytesTrie::Iterator`, Apple's
+    trie has 26 394 words and ours 26 393; the one missing in ours is U+0E43 U+0E14 U+0E46 (ใดๆ).  The tag
+    `ICU-76142.5.1.200` is older than the data in macOS 26.7.2.  Not fixed: we do not edit upstream's word list.
+* `icutzformat.txt` is the same 3 bytes (`44l`) as Apple's.  ICU reads it only when `/var/db/timezone/icutz` exists.
+
+## Checked on the lab VM (FreeBSD + darwinator, Apple's libicucore from the shared cache), 2026-12-23
+
+`ICU_DATA=<dir with our icudt78l.dat> icudiff` and Apple's other programs: the program opens our file (ktrace shows
+`<dir>/icudt78l.dat`), and the 8385 lines of `tests/icudiff.cpp` are identical to the real Mac (macOS 26.7.2 VM):
+0 of 8385 differ.  With Apple's own data file on the same VM one line differs: `tzdata 2025b` instead of `2026f`.
 * The build needs a Mac (or a macOS runner).
 
 `/usr/lib/libicucore.A.dylib` exists on macOS only inside the shared cache, so

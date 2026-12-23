@@ -71,5 +71,10 @@ if [ -x "$ICUPKG" ] && [ -f /usr/share/icu/icudt78l.dat ]; then
 	comm -23 "$R/data.apple" "$R/data.ours" > "$R/data.missing"
 	echo "data items of Apple's file not in ours: $(wc -l < "$R/data.missing" | tr -d ' ')"
 fi
+# the data file item by item (names, sizes, bytes): only the time zone items and one Thai dictionary word may differ (tests/datcompare.py)
+if [ -f /usr/share/icu/icudt78l.dat ]; then
+	python3 "$HERE/datcompare.py" /usr/share/icu/icudt78l.dat "$WORK/dst/usr/share/icu/icudt78l.dat" | tee "$R/data.compare" || status=1
+	cmp "$WORK/dst/usr/share/icu/icutzformat.txt" /usr/share/icu/icutzformat.txt || { echo "FAIL: icutzformat.txt differs from Apple's"; status=1; }
+fi
 [ -s "$R/exports.missing" ] && status=1
 exit $status
