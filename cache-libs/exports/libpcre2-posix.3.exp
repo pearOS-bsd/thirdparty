@@ -1,0 +1,4 @@
+_pcre2_regcomp
+_pcre2_regerror
+_pcre2_regexec
+_pcre2_regfree

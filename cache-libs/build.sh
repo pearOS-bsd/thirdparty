@@ -1,0 +1,264 @@
+#!/bin/sh
+# Build the open-source libraries that macOS keeps in the dyld shared cache, with Apple's
+# install names and export lists, from the sources Apple publishes (or upstream's release
+# where Apple publishes none).  Runs on macOS with the command line tools.
+#
+#   sh build.sh WORK [name...]        default: every library, in dependency order
+#
+# Output: WORK/dst/usr/lib/*.dylib, licences in WORK/dst/usr/share/doc/cache-libs,
+# export coverage in WORK/report/*.summary and *.missing.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+[ $# -ge 1 ] || { echo "usage: sh build.sh WORK [name...]" >&2; exit 2; }
+mkdir -p "$1"
+WORK=$(cd "$1" && pwd)
+shift
+DST=$WORK/dst
+mkdir -p "$WORK/src" "$WORK/obj" "$DST/usr/lib" "$DST/usr/share/doc/cache-libs"
+. "$HERE/lib.sh"
+
+licence() { cp "$2" "$DST/usr/share/doc/cache-libs/$1.LICENSE" || die "no licence file: $2"; }
+
+# pbx OBJDIR "FLAGS" PROJECT TARGET: compile the sources Apple's Xcode target lists.
+pbx() {
+	od=$1; fl=$2
+	mkdir -p "$od"
+	python3 "$HERE/pbxfiles.py" "$3" "$4" > "$od.files" || die "cannot read $3 $4"
+	[ -s "$od.files" ] || die "no sources in $3 $4"
+	while IFS="$(printf '\t')" read -r f pf; do
+		case $f in *.h|*.exp|*.3|*.in) continue ;; esac
+		cc_all "$od" "$fl $pf" "$f"
+	done < "$od.files"
+}
+
+b_zlib() {
+	apple_src zlib zlib-100.120.1 3dbd11404a18ac1d6ed3ca9c1d6a01d049bf8674
+	xnu_header i386/cpu_capabilities.h
+	xnu_header machine/cpu_capabilities.h
+	printf '#ifndef __ASSEMBLER__\n#include <simd/packed.h>\n#include "%s/zlib/zlib.h"\n#include "%s/AddOn/zopt_defs.h"\n#endif\n' "$S" "$S" > "$WORK/obj/zlib-compat.h"
+	pbx "$WORK/obj/zlib" "-DPRIVATE -I$WORK/xnu/System -I$WORK/xnu -include $WORK/obj/zlib-compat.h -DUSE_MMAP -DVEC_OPTIMIZE -DINFFAST_OPT -Wno-implicit-function-declaration -DNDEBUG=1 -DZ_ALLOC_WRAPPER=0 -I$S/zlib -I$S/AddOn" "$S/zlib.xcodeproj" libz
+	link libz.1 "$WORK/obj/zlib" 1.2.12 1.0.0
+	alias_lib libz.1 libz
+	sed -n '/^ *Copyright notice/,$p' "$S/zlib/README" > "$DST/usr/share/doc/cache-libs/zlib.LICENSE"
+}
+
+b_bzip2() {
+	apple_src bzip2 bzip2-49 431bf04043f1ff03fd2eeb5cb6fb7ccfceb12520
+	xnu_header i386/cpu_capabilities.h
+	xnu_header machine/cpu_capabilities.h
+	pbx "$WORK/obj/bzip2" "-DPRIVATE -I$S/bzip2 -I$WORK/xnu/System -I$WORK/xnu" "$S/bzip2.xcodeproj" libbz2.dylib
+	link libbz2.1.0 "$WORK/obj/bzip2" 1.0.8 1.0.0
+	alias_lib libbz2.1.0 libbz2
+	alias_lib libbz2.1.0 libbz2.1.0.8
+	licence bzip2 "$S/bzip2/LICENSE"
+}
+
+b_expat() {
+	apple_src expat expat-47 9501ef3f779596769da7bec536cd651f0d0e070d
+	pbx "$WORK/obj/expat" "-DXML_ENABLE_VISIBILITY=1 -I$S -I$S/expat -I$S/expat/lib" "$S/expat.xcodeproj" expat
+	link libexpat.1 "$WORK/obj/expat" 8 7
+	alias_lib libexpat.1 libexpat
+	licence expat "$S/expat/COPYING"
+}
+
+# xz: Apple publishes no source; upstream's release of the version the Mac reports
+# (lzma_version_string() = 5.4.3), 0BSD / public domain for liblzma.
+b_xz() {
+	tar_src xz https://github.com/tukaani-project/xz/releases/download/v5.4.3/xz-5.4.3.tar.gz \
+		1c382e0bc2e4e0af58398a903dd62fff7e510171d2de47a1ebe06d1528e9b7e9
+	od=$WORK/obj/xz; rm -rf "$od"; mkdir -p "$od/build"
+	(cd "$od/build" && "$S/configure" CC="$CC" CFLAGS="$BASEFLAGS -Os" --disable-static --enable-shared \
+		--disable-xz --disable-xzdec --disable-lzmadec --disable-lzmainfo --disable-scripts --disable-doc --disable-nls \
+		> configure.log 2>&1 && make -j"$JOBS" -C src/liblzma > make.log 2>&1) || die "xz build failed ($od/build)"
+	cp "$od"/build/src/liblzma/.libs/*.o "$od/"
+	link liblzma.5 "$od" 6.3 6
+	alias_lib liblzma.5 liblzma
+	licence xz "$S/COPYING"
+}
+
+# SQLite: Apple publishes no source; the upstream amalgamation of the version the Mac
+# reports, with the compile options sqlite3_compileoption_get() lists there (not
+# ENABLE_SQLLOG, whose plug-in is outside the amalgamation).
+b_sqlite() {
+	tar_src sqlite https://www.sqlite.org/2025/sqlite-autoconf-3510000.tar.gz \
+		42e26dfdd96aa2e6b1b1be5c88b0887f9959093f650d693cb02eb9c36d146ca5
+	fl0="-DSQLITE_DEFAULT_CACHE_SIZE=2000 -DSQLITE_DEFAULT_CKPTFULLFSYNC=1 -DSQLITE_DEFAULT_FILE_FORMAT=4"
+	fl0="$fl0 -DSQLITE_DEFAULT_JOURNAL_SIZE_LIMIT=32768 -DSQLITE_DEFAULT_LOOKASIDE=1200,102 -DSQLITE_DEFAULT_MEMSTATUS=0"
+	fl0="$fl0 -DSQLITE_DEFAULT_PAGE_SIZE=4096 -DSQLITE_DEFAULT_PCACHE_INITSZ=20 -DSQLITE_FAST_SECURE_DELETE -DSQLITE_DEFAULT_LEGACY_ALTER_TABLE"
+	fl0="$fl0 -DSQLITE_DEFAULT_SYNCHRONOUS=2 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_MAX_ATTACHED=10"
+	fl0="$fl0 -DSQLITE_MAX_LENGTH=2147483645 -DSQLITE_MAX_VARIABLE_NUMBER=500000 -DSQLITE_MAX_MMAP_SIZE=1073741824"
+	fl0="$fl0 -DSQLITE_MALLOC_SOFT_LIMIT=1024 -DSQLITE_STMTJRNL_SPILL=131072 -DSQLITE_TEMP_STORE=1 -DSQLITE_THREADSAFE=2"
+	for o in ENABLE_API_ARMOR ENABLE_BYTECODE_VTAB ENABLE_COLUMN_METADATA ENABLE_DBSTAT_VTAB ENABLE_FTS3 \
+		ENABLE_FTS3_PARENTHESIS ENABLE_FTS3_TOKENIZER ENABLE_FTS4 ENABLE_FTS5 ENABLE_LOCKING_STYLE=1 \
+		ENABLE_MATH_FUNCTIONS ENABLE_NORMALIZE ENABLE_PREUPDATE_HOOK ENABLE_RTREE ENABLE_SESSION \
+		ENABLE_SNAPSHOT ENABLE_STMT_SCANSTATUS ENABLE_UNKNOWN_SQL_FUNCTION \
+		ENABLE_UPDATE_DELETE_LIMIT OMIT_AUTORESET OMIT_LOAD_EXTENSION SYSTEM_MALLOC USE_URI; do
+		fl0="$fl0 -DSQLITE_$o"
+	done
+	cc_all "$WORK/obj/sqlite" "$fl0 -I$S" "$S/sqlite3.c"
+	link libsqlite3 "$WORK/obj/sqlite" 382 9.0.0
+	echo "SQLite is in the public domain: https://www.sqlite.org/copyright.html" > "$DST/usr/share/doc/cache-libs/sqlite.LICENSE"
+}
+
+b_libffi() {
+	apple_src libffi libffi-40 72e95a49029b75b2a0de094477f8410a32013c87
+	# the header names "iosmac", an internal spelling the public SDK does not know
+	printf '#include <os/availability.h>\n#undef API_AVAILABLE\n#define API_AVAILABLE(...)\n#undef SPI_AVAILABLE\n#define SPI_AVAILABLE(...)\n#undef API_DEPRECATED\n#define API_DEPRECATED(...)\n#undef SPI_DEPRECATED\n#define SPI_DEPRECATED(...)\n' > "$WORK/obj/ffi-compat.h"
+	pbx "$WORK/obj/libffi" "-include $WORK/obj/ffi-compat.h -I$S/darwin/include -I$S/include -I$S/src -I$S/src/x86" "$S/libffi.xcodeproj" libffi
+	link libffi "$WORK/obj/libffi" 40 1
+	licence libffi "$S/LICENSE"
+}
+
+b_ncurses() {
+	apple_src ncurses ncurses-79 1d2f7b26157890a542d967be0d1236e7a97f8f5b
+	fl0="-DHAVE_CONFIG_H -D_XOPEN_SOURCE=600 -DSIGWINCH=28 -DNDEBUG -D_XOPEN_SOURCE_EXTENDED -DNCURSES_OPAQUE=0"
+	fl0="$fl0 -DNCURSES_WANT_BASEABI -D_NCURSES_LIBBUILD -D_DARWIN_C_SOURCE -std=gnu99"
+	fl0="$fl0 -I$S/ncurses/include -I$S/ncurses/ncurses -I$S/ncurses/ncurses/ncurses -I$S/ncurses/menu -I$S/ncurses/form -I$S/ncurses/panel"
+	gen=$WORK/obj/ncurses.gen
+	rm -rf "$gen"; mkdir -p "$gen"
+	for sh in bootstrap_headers bootstrap_sources derived_headers derived_sources; do
+		if [ $sh = derived_headers ]; then
+			"$CC" $BASEFLAGS -w $fl0 -I"$gen" "$S/ncurses/ncurses/tinfo/make_keys.c" -o "$gen/make_keys" || die "make_keys"
+			"$CC" $BASEFLAGS -w $fl0 -I"$gen" "$S/ncurses/ncurses/tinfo/make_hash.c" -o "$gen/make_hash" || die "make_hash"
+		fi
+		(cd "$gen" && PROJECT_DIR="$S" BUILT_PRODUCTS_DIR="$gen" PLATFORM_NAME=macosx SDKROOT="$SDK" \
+			sh "$S/xcodescripts/$sh.sh" > "$gen/$sh.log" 2>&1) || die "ncurses $sh failed: $gen/$sh.log"
+	done
+	fl0="$fl0 -I$gen"
+	for p in ncurses form menu panel; do
+		GEN=$gen; export GEN
+		pbx "$WORK/obj/$p" "$fl0" "$S/ncurses.xcodeproj" "lib$p"
+	done
+	cc_all "$WORK/obj/ncurses" "" "$HERE/compat/ncurses_env.c"
+	link libncurses.5.4 "$WORK/obj/ncurses" 5.4 5.4
+	for a in libncurses libncurses.5 libcurses libtermcap; do alias_lib libncurses.5.4 "$a"; done
+	for p in form menu panel; do
+		link "lib$p.5.4" "$WORK/obj/$p" 5.4 5.4 "$DST/usr/lib/libncurses.5.4.dylib"
+		alias_lib "lib$p.5.4" "lib$p"
+	done
+	licence ncurses "$S/ncurses/README"
+}
+
+b_libedit() {
+	apple_src libedit libedit-65 6e1e17138f87866e5605c809019d7d0c30801fe9
+	b_need libncurses.5.4
+	pbx "$WORK/obj/libedit" "-DHAVE_CONFIG_H -D_DARWIN_C_SOURCE -I$S -I$S/src -I$S/local" "$S/libedit.xcodeproj" libedit
+	link libedit.3 "$WORK/obj/libedit" 3 2 "$DST/usr/lib/libncurses.5.4.dylib"
+	alias_lib libedit.3 libedit
+	alias_lib libedit.3 libreadline
+	licence libedit "$S/src/el.c"
+}
+
+b_libxml2() {
+	apple_src libxml2 libxml2-39.10 4a38cab210b7f915ffde8db164d2812263564342
+	b_need libz.1
+	P="$S/Pregenerated Files"
+	rm -rf "$WORK/obj/libxml2.inc"; mkdir -p "$WORK/obj/libxml2.inc"
+	cp -R "$P/include/." "$WORK/obj/libxml2.inc/"
+	cp "$P/globalsCompat.h" "$WORK/obj/libxml2.inc/"
+	cp -R "$S/libxml2/include/libxml/." "$WORK/obj/libxml2.inc/libxml/" 2>/dev/null
+	cp -R "$P/include/libxml/." "$WORK/obj/libxml2.inc/libxml/"
+	# ICU's headers are not in the SDK: from the release thirdparty/icu builds
+	git_src icuinc ICU-76142.5.1.200 b7321cfa96c67c5985d04e0ae7fa0f5a95e29ba7 https://github.com/apple-oss-distributions/ICU.git
+	mkdir -p "$WORK/obj/icu.inc/unicode"
+	cp "$S"/icu/icu4c/source/common/unicode/*.h "$S"/icu/icu4c/source/i18n/unicode/*.h "$WORK/obj/icu.inc/unicode/"
+	S=$WORK/src/libxml2
+	pbx "$WORK/obj/libxml2" "-I$HERE/compat -I$WORK/obj/icu.inc -DU_DISABLE_RENAMING=1 -DHAVE_CONFIG_H -DNDEBUG -I$WORK/obj/libxml2.inc -I$WORK/obj/libxml2.inc/libxml -I$S/libxml2 -I$S/libxml2/include" \
+		"$S/libxml2.xcodeproj" xml2
+	link libxml2.2 "$WORK/obj/libxml2" 10.9.0 10.0.0 "$DST/usr/lib/libz.1.dylib" -licucore
+	alias_lib libxml2.2 libxml2
+	licence libxml2 "$S/libxml2/Copyright"
+}
+
+b_libxslt() {
+	apple_src libxslt libxslt-21.13 85153e309238f638a9f7448072cd77376434e181
+	b_need libxml2.2
+	P=$WORK/obj/libxslt.inc
+	rm -rf "$P"; mkdir -p "$P"
+	cp -R "$S/Pregenerated Files/include/." "$P/"
+	x="-I$HERE/compat -DHAVE_CONFIG_H -DNDEBUG -I$WORK/obj/libxml2.inc"
+	pbx "$WORK/obj/libxslt" "$x -I$P -I$P/libxslt -I$S/libxslt" "$S/libxslt.xcodeproj" libxslt
+	link libxslt.1 "$WORK/obj/libxslt" 3.26.0 3.0.0 "$DST/usr/lib/libxml2.2.dylib"
+	alias_lib libxslt.1 libxslt
+	pbx "$WORK/obj/libexslt" "$x -I$P -I$P/libxslt -I$P/libexslt -I$S/libxslt -I$S/libxslt/libxslt -I$S/libxslt/libexslt" "$S/libxslt.xcodeproj" libexslt
+	link libexslt.0 "$WORK/obj/libexslt" 9.15.0 9.0.0 "$DST/usr/lib/libxml2.2.dylib" "$DST/usr/lib/libxslt.1.dylib"
+	alias_lib libexslt.0 libexslt
+	licence libxslt "$S/libxslt/Copyright"
+}
+
+b_libarchive() {
+	apple_src libarchive libarchive-167.120.3 bd801c53e444038cf4bfed8318033e3b5cbce341
+	for n in libz.1 libbz2.1.0 liblzma.5 libxml2.2; do b_need $n; done
+	xnu_file bsd/sys/fsctl.h "$WORK/xnu/System/sys/fsctl.h"
+	S=$WORK/src/libarchive
+	pbx "$WORK/obj/libarchive" "-I$WORK/xnu -DHAVE_CONFIG_H -D__LIBARCHIVE_BUILD -I$HERE/compat -I$S -I$S/libarchive/libarchive -I$WORK/src/xz/src/liblzma/api -I$WORK/obj/libxml2.inc" \
+		"$S/libarchive.xcodeproj" libarchive
+	link libarchive.2 "$WORK/obj/libarchive" 9.2.0 9.0.0 "$DST/usr/lib/libz.1.dylib" "$DST/usr/lib/libbz2.1.0.dylib" \
+		"$DST/usr/lib/liblzma.5.dylib" "$DST/usr/lib/libxml2.2.dylib" -liconv -L"$SDK/usr/lib/system" -lquarantine -framework CoreFoundation -framework Security
+	alias_lib libarchive.2 libarchive
+	licence libarchive "$S/libarchive/COPYING"
+}
+
+b_xar() {
+	apple_src xar xar-503 3efbc308e3699a4ab8258fd769f5853bae91a2dc
+	for n in libz.1 libbz2.1.0 liblzma.5 libxml2.2; do b_need $n; done
+	# config.h and xar.h come from the project's configure script
+	gen=$WORK/obj/xar.gen
+	rm -rf "$gen"; mkdir -p "$gen"
+	(cd "$gen" && "$S/xar/configure" CC="$CC" CFLAGS="$BASEFLAGS" > configure.log 2>&1) || die "xar configure failed: $gen/configure.log"
+	git_src CommonCrypto CommonCrypto-600035 a0ac082c490b65585ade764511acfdbf1d97bc5e https://github.com/apple-oss-distributions/CommonCrypto.git
+	mkdir -p "$gen/inc/CommonCrypto"
+	cp "$S/include/Private/CommonDigestSPI.h" "$gen/inc/CommonCrypto/"
+	mkdir -p "$gen/inc/xar"; cp "$gen/include/xar.h" "$gen/inc/xar/"
+	S=$WORK/src/xar
+	pbx "$WORK/obj/xar" "-I$gen/inc -DHAVE_CONFIG_H -D_FILE_OFFSET_BITS=64 -I$gen/include -I$S -I$S/xar/include -I$S/xar/lib -I$WORK/src/xz/src/liblzma/api -I$WORK/obj/libxml2.inc" \
+		"$S/xar.xcodeproj" xarLib
+	cc_all "$WORK/obj/xar" "-I$gen/include -I$gen/inc -I$S/xar/lib -I$WORK/obj/libxml2.inc" "$HERE/compat/xar_apple.c"
+	link libxar.1 "$WORK/obj/xar" 1.3 1 "$DST/usr/lib/libz.1.dylib" "$DST/usr/lib/libbz2.1.0.dylib" \
+		"$DST/usr/lib/libxml2.2.dylib" "$DST/usr/lib/liblzma.5.dylib"
+	alias_lib libxar.1 libxar
+	licence xar "$S/xar/LICENSE"
+}
+
+b_libpcap() {
+	apple_src libpcap libpcap-146 aa560f1fd969af63ebfb182fa33373d1d2549de5
+	# <net/pfvar.h> and <net/if_pflog.h> are in xnu, not in the SDK
+	bsd_header net/pfvar.h
+	bsd_header net/if_pflog.h
+	bsd_header net/iptap.h
+	bsd_header net/droptap.h
+	bsd_header net/pktap.h
+	bsd_header net/radix.h
+	bsd_header net/bpf.h
+	bsd_header net/bpf_private.h
+	xnu_file libkern/libkern/tree.h "$WORK/xnu/bsd/libkern/tree.h"
+	gen=$WORK/obj/libpcap.gen
+	rm -rf "$gen"; mkdir -p "$gen"
+	xcrun bison --yacc --name-prefix=pcap_ -d "$S/libpcap/grammar.y" --output-file="$gen/grammar.c" --defines="$gen/grammar.h" 2>/dev/null || die "bison"
+	xcrun flex -Ppcap_ --header-file="$gen/scanner.h" --nounput -o"$gen/scanner.c" "$S/libpcap/scanner.l" || die "flex"
+	cc_all "$WORK/obj/libpcap" "-DHAVE_CONFIG_H -D__APPLE_USE_RFC_3542 -DPRIVATE -I$gen -I$WORK/xnu/bsd -I$S/libpcap" "$gen/grammar.c" "$gen/scanner.c"
+	pbx "$WORK/obj/libpcap" "-include $HERE/compat/pcap_private.h -I$gen -DPRIVATE -I$WORK/xnu/bsd -DHAVE_CONFIG_H -D__APPLE_USE_RFC_3542 -I$S/libpcap" "$S/libpcap.xcodeproj" libpcap
+	link libpcap.A "$WORK/obj/libpcap" "" ""
+	alias_lib libpcap.A libpcap
+	licence libpcap "$S/libpcap/LICENSE"
+}
+
+b_libutil() {
+	apple_src libutil libutil-73 0f4264d617b0a94d8905521fa444e2aa215f0a4d
+	pbx "$WORK/obj/libutil" "-I$S" "$S/libutil.xcodeproj" util
+	link libutil "$WORK/obj/libutil" "" "" -lc++
+	alias_lib libutil libutil1.0
+	licence libutil "$S/humanize_number.c"
+}
+
+# b_need NAME: a library this one links with must exist.
+b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
+
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil"
+failed=""
+for t in ${*:-$ALL}; do
+	echo "=== $t"
+	( "b_$t" ) || failed="$failed $t"
+done
+cat "$WORK"/report/*.summary 2>/dev/null
+[ -z "$failed" ] || { echo "FAILED:$failed"; exit 1; }
