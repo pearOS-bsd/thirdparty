@@ -28,6 +28,8 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libcrypto.46, libssl.48 | LibreSSL release (openbsd.org) | 3.3.6 | 3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a | OpenSSL / ISC |
 | libmecab | taku910/mecab | 0.996 | 61b90ba6e669dc2d7d533d4a80d206f3b31d52b1 | BSD (of its three) |
 | intarray, csv in libsqlite3 | sqlite/sqlite | version-3.51.0 | sqlite-ext.sha256 | public domain |
+| libcups.2 | apple-oss-distributions/cups | cups-522.4 | 1ad81db3e0d8d58e4059316b7901622c186f4970 | Apache 2.0 with exceptions |
+| libcurl.4 | apple-oss-distributions/curl | curl-166.0.0.0.1 | 5bd44caa14c16b8fcc2274537b0f51884b23af36 | curl (MIT style) |
 
 Headers only, at build time: apple-oss-distributions/xnu `xnu-12377.121.6` (APSL 2.0),
 CommonCrypto `CommonCrypto-600035` (APSL 2.0), ICU `ICU-76142.5.1.200` (Unicode licence).

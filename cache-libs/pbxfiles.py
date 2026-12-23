@@ -38,6 +38,8 @@ def main():
         if objs[phase]["isa"] != "PBXSourcesBuildPhase":
             continue
         for bf in objs[phase]["files"]:
+            if bf not in objs:
+                continue  # a dangling entry of the project
             ref = objs[bf].get("fileRef")
             p = path_of(ref) if ref else None
             # sources Xcode's script phases generate: taken from $GEN

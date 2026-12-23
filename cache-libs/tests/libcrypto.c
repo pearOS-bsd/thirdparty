@@ -27,7 +27,7 @@ int main(void) {
 		digest(data, sizeof data, out, &n, md, NULL); printf("%s ", digests[i]); hex(out, n);
 		hmac(md, "key", 3, data, sizeof data, out, &n); hex(out, n);
 	}
-	const char *ciphers[] = { "aes-128-cbc", "aes-256-gcm", "aes-192-ctr", "des-ede3-cbc", "chacha20", "camellia-256-cbc", "bf-cbc" };
+	const char *ciphers[] = { "aes-128-cbc", "aes-128-ecb", "aes-192-ctr", "des-ede3-cbc", "chacha20", "camellia-256-cbc", "bf-cbc" };
 	void *(*cipher)(const char *) = need(h, "EVP_get_cipherbyname");
 	void *(*ctx_new)(void) = need(h, "EVP_CIPHER_CTX_new");
 	int (*init)(void *, const void *, void *, const unsigned char *, const unsigned char *) = need(h, "EVP_EncryptInit_ex");

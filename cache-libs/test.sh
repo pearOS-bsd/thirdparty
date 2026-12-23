@@ -39,7 +39,9 @@ libbsm:libbsm.0:-lbsm
 libpam:libpam.2:-lpam
 sqlite_private:libsqlite3:-fblocks -lsqlite3
 libcrypto:libcrypto.46:
-mecab:libmecab:"
+mecab:libmecab:
+cups:libcups.2:-lcups
+curl:libcurl.4:-lcurl"
 
 status=0
 printf '%s\n' "$LIST" > "$T/list"
