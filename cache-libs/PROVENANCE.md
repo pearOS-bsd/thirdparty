@@ -20,6 +20,11 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libxar.1 | apple-oss-distributions/xar | xar-503 | 3efbc308e3699a4ab8258fd769f5853bae91a2dc | BSD-3 |
 | libpcap.A | apple-oss-distributions/libpcap | libpcap-146 | aa560f1fd969af63ebfb182fa33373d1d2549de5 | BSD-3 |
 | libutil | apple-oss-distributions/libutil | libutil-73 | 0f4264d617b0a94d8905521fa444e2aa215f0a4d | BSD |
+| libpcre.0, libpcreposix.0, libpcre2-8.0, libpcre2-posix.3 | apple-oss-distributions/pcre | pcre-21 | e8f9aec0843602cd4283570daa5caac7c35bc724 | BSD |
+| libapple_nghttp2 | nghttp2 release | 1.68.1 | ceb434c1f9dfe2a9d305b6b797786fb9227484dfa88508d14ca1c50263db55d3 | MIT |
+| libcmark-gfm | swiftlang/swift-cmark, branch gfm | 0.29.0.gfm.13 | 437611671145d47e6d9679761b8a5987766f4ae5 | BSD-2 |
+| libbsm.0 | apple-oss-distributions/OpenBSM | OpenBSM-21 | bb0681420e99d447f466ba70d38589213bb69fea | BSD-3 |
+| libpam.2 | apple-oss-distributions/OpenPAM | OpenPAM-35 | 4109ed3e83de0ff27e0e5b8a2be9cf911ffda483 | BSD-3 |
 
 Headers only, at build time: apple-oss-distributions/xnu `xnu-12377.121.6` (APSL 2.0),
 CommonCrypto `CommonCrypto-600035` (APSL 2.0), ICU `ICU-76142.5.1.200` (Unicode licence).

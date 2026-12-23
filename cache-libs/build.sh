@@ -298,29 +298,44 @@ b_nghttp2() {
 	licence nghttp2 "$S/COPYING"
 }
 
-# cmark-gfm: upstream's release of the version the Mac reports (0.29.0.gfm.13).  CMake is not
-# part of the command line tools: the three generated headers are written here.
+# cmark-gfm: Apple's fork (swiftlang/swift-cmark, branch gfm), which has the calls Apple added
+# (node attributes, table cell spans, list marker ...).  Version 0.29.0.gfm.13 as on the Mac.
 b_cmark() {
-	tar_src cmark https://github.com/github/cmark-gfm/archive/refs/tags/0.29.0.gfm.13.tar.gz \
-		5abc61798ebd9de5660bc076443c07abad2b8d15dbc11094a3a79644b8ad243a
-	gen=$WORK/obj/cmark.gen; od=$WORK/obj/cmark
-	rm -rf "$gen" "$od"; mkdir -p "$gen"
-	printf '#include <stdbool.h>\n#define HAVE___ATTRIBUTE__\n#define CMARK_ATTRIBUTE(list) __attribute__ (list)\n#define CMARK_INLINE inline\n' > "$gen/config.h"
-	printf '#define CMARK_GFM_VERSION ((0 << 24) | (29 << 16) | (0 << 8) | 13)\n#define CMARK_GFM_VERSION_STRING "0.29.0.gfm.13"\n' > "$gen/cmark-gfm_version.h"
-	printf '#define CMARK_GFM_EXPORT __attribute__((visibility("default")))\n' > "$gen/cmark-gfm_export.h"
-	cp "$gen/cmark-gfm_export.h" "$gen/cmark-gfm-extensions_export.h"
+	git_src swift-cmark gfm 437611671145d47e6d9679761b8a5987766f4ae5 https://github.com/swiftlang/swift-cmark.git
+	od=$WORK/obj/cmark; rm -rf "$od"
 	for f in "$S"/src/*.c "$S"/extensions/*.c; do
 		case $f in */src/main.c) continue ;; esac
-		cc_all "$od" "-I$gen -I$S/src -I$S/extensions" "$f"
+		cc_all "$od" "-DCMARK_THREADING -I$S/src/include -I$S/src -I$S/extensions/include -I$S/extensions" "$f"
 	done
 	link libcmark-gfm "$od" 1.0.0 1.0.0
 	licence cmark-gfm "$S/COPYING"
 }
 
+b_libbsm() {
+	apple_src OpenBSM OpenBSM-21 bb0681420e99d447f466ba70d38589213bb69fea
+	ob=$S/openbsm
+	pbx "$WORK/obj/libbsm" "-DHAVE_CONFIG_H -D__APPLE_API_PRIVATE -I$ob -I$ob/libbsm -I$ob/sys" "$S/OpenBSM.xcodeproj" bsm.0
+	link libbsm.0 "$WORK/obj/libbsm" 1.0.0 1.0.0
+	alias_lib libbsm.0 libbsm
+	licence openbsm "$ob/LICENSE"
+}
+
+b_libpam() {
+	apple_src OpenPAM OpenPAM-35 4109ed3e83de0ff27e0e5b8a2be9cf911ffda483
+	ob=$S/openpam
+	xnu_file bsd/sys/codesign.h "$WORK/xnu/System/sys/codesign.h"
+	xnu_header kern/cs_blobs.h
+	S=$WORK/src/OpenPAM
+	pbx "$WORK/obj/libpam" "-I$HERE/compat -I$WORK/xnu -I$WORK/xnu/System -DHAVE_CONFIG_H -DOPENPAM_MODULES_DIR=\"/usr/lib/pam/\" -I$ob -I$ob/include -I$ob/lib -I$ob/lib/libpam" "$S/openpam.xcodeproj" "Build Library"
+	link libpam.2 "$WORK/obj/libpam" 3.0.0 3.0.0
+	alias_lib libpam.2 libpam
+	licence openpam "$ob/LICENSE"
+}
+
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam"
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"

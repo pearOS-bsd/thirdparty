@@ -34,7 +34,9 @@ libutil:libutil:-lutil
 pcre:libpcre.0:-lpcreposix -lpcre
 pcre2:libpcre2-8.0:-lpcre2-posix -lpcre2-8
 nghttp2:libapple_nghttp2:-lapple_nghttp2
-cmark:libcmark-gfm:-lcmark-gfm"
+cmark:libcmark-gfm:-lcmark-gfm
+libbsm:libbsm.0:-lbsm
+libpam:libpam.2:-lpam"
 
 status=0
 printf '%s\n' "$LIST" > "$T/list"
