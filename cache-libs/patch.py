@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Behaviour of Apple's libraries that the public sources do not have.
-# usage: patch.py NAME IN OUT ; each replacement must match exactly once.
+# usage: patch.py NAME IN OUT ; each replacement must match exactly once (or the count given).
 # nghttp2: nghttp2_option_set_no_http_semantics, read from Apple's libapple_nghttp2
 # (disassembly): together with no_http_messaging a client may receive request HEADERS
 # and answer them, and a server may open a request stream with submit_headers.
@@ -10,6 +10,13 @@ import sys
 SYM = "(session->opt_flags & 0x84) == 0x84"
 
 PATCHES = {
+  # Apple's EVP AES-GCM (measured on macOS 26.7.2) refuses an IV given to EVP_*Init:
+  # only EVP_CTRL_GCM_IV_GEN / SET_IV_INV make the context usable.
+  "e_aes.c": [
+    ("CRYPTO_gcm128_setiv(&gctx->gcm, iv, gctx->ivlen);\n\t\t\tgctx->iv_set = 1;\n",
+     "CRYPTO_gcm128_setiv(&gctx->gcm, iv, gctx->ivlen);\n\t\t\tgctx->iv_set = (iv == gctx->iv && gctx->iv_set);\n", 2),
+    ("gctx->iv_set = 1;\n\t\tgctx->iv_gen = 0;", "gctx->iv_set = 0;\n\t\tgctx->iv_gen = 0;", 2),
+  ],
   "sqlite3.c": [
     # PRAGMA synchronous right after journal_mode=wal answers the WAL default (1), not 2
     ("returnSingleInt(v, pDb->safety_level-1);",
@@ -70,8 +77,9 @@ PATCHES = {
 }
 
 text = open(sys.argv[2]).read()
-for old, new in PATCHES[sys.argv[1]]:
-    if text.count(old) != 1:
+for patch in PATCHES[sys.argv[1]]:
+    old, new, count = patch if len(patch) == 3 else (*patch, 1)
+    if text.count(old) != count:
         sys.exit("patch.py %s: %d matches of %r" % (sys.argv[1], text.count(old), old))
     text = text.replace(old, new)
 open(sys.argv[3], "w").write(text)

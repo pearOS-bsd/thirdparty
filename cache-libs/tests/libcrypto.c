@@ -42,6 +42,34 @@ int main(void) {
 		init(x, c, NULL, key, iv); update(x, out, &a, data, sizeof data); final(x, out + a, &b);
 		printf("%s ", ciphers[i]); hex(out, (size_t)(a + b));
 	}
+	/* AES-GCM: an IV from EVP_*Init is refused, the generated-IV controls work */
+	const void *(*gcm)(void) = need(h, "EVP_aes_256_gcm");
+	int (*dinit)(void *, const void *, void *, const unsigned char *, const unsigned char *) = need(h, "EVP_DecryptInit_ex");
+	int (*dupdate)(void *, unsigned char *, int *, const unsigned char *, int) = need(h, "EVP_DecryptUpdate");
+	int (*dfinal)(void *, unsigned char *, int *) = need(h, "EVP_DecryptFinal_ex");
+	int (*ctrl)(void *, int, int, void *) = need(h, "EVP_CIPHER_CTX_ctrl");
+	for (int len = 12; len <= 16; len += 4) {
+		void *x = ctx_new(); int a = -1, b = -1;
+		init(x, gcm(), NULL, NULL, NULL); ctrl(x, 0x9, len, NULL); init(x, NULL, NULL, key, iv);
+		int u = update(x, out, &a, data, 16), f = final(x, out, &b);
+		printf("gcm %d external iv: update %d %d final %d\n", len, u, a, f);
+		x = ctx_new(); a = b = -1;
+		dinit(x, gcm(), NULL, key, iv);
+		u = dupdate(x, out, &a, data, 16); f = dfinal(x, out, &b);
+		printf("gcm decrypt external iv: update %d %d final %d\n", u, a, f);
+	}
+	{
+		void *x = ctx_new(); int a = -1, b = -1; unsigned char fixed[12] = { 1, 2, 3 }, gen[12], tag[16], c[64], p[64];
+		init(x, gcm(), NULL, key, NULL);
+		int r1 = ctrl(x, 0x12, -1, fixed), r2 = ctrl(x, 0x13, 12, gen);
+		int u = update(x, c, &a, data, 20), f = final(x, c, &b), r3 = ctrl(x, 0x10, 16, tag);
+		printf("gcm ivgen %d %d update %d %d final %d tag %d ", r1, r2, u, a, f, r3); hex(c, 20); hex(tag, 16);
+		x = ctx_new(); a = b = -1;
+		dinit(x, gcm(), NULL, key, NULL);
+		r1 = ctrl(x, 0x12, -1, fixed); r2 = ctrl(x, 0x18, 12, gen);
+		u = dupdate(x, p, &a, c, 20); ctrl(x, 0x11, 16, tag); f = dfinal(x, p, &b);
+		printf("gcm ivinv %d %d update %d %d final %d\n", r1, r2, u, a, f);
+	}
 	void *(*bn_new)(void) = need(h, "BN_new"), *(*bnctx)(void) = need(h, "BN_CTX_new");
 	int (*dec2bn)(void **, const char *) = need(h, "BN_dec2bn");
 	int (*modexp)(void *, const void *, const void *, const void *, void *) = need(h, "BN_mod_exp");

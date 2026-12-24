@@ -366,6 +366,9 @@ b_libressl() {
 	tar_src libressl https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-3.3.6.tar.gz \
 		3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a
 	ab=$WORK/obj/libressl.build
+	f=$S/crypto/evp/e_aes.c
+	[ -f "$f.orig" ] || cp "$f" "$f.orig"
+	python3 "$HERE/patch.py" e_aes.c "$f.orig" "$f" || die "libressl patch failed"
 	CONF="--enable-static --disable-shared --disable-tests --disable-dependency-tracking --with-openssldir=/private/etc/ssl" static_make "$S" "$ab" crypto ssl
 	mkdir -p "$WORK/obj/crypto" "$WORK/obj/ssl"
 	cp "$ab/crypto/.libs/libcrypto.a" "$WORK/obj/crypto/"; cp "$ab/ssl/.libs/libssl.a" "$WORK/obj/ssl/"
