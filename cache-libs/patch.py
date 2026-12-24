@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# Behaviour of Apple's libraries that the public sources do not have.
+# usage: patch.py NAME IN OUT ; each replacement must match exactly once.
+# nghttp2: nghttp2_option_set_no_http_semantics, read from Apple's libapple_nghttp2
+# (disassembly): together with no_http_messaging a client may receive request HEADERS
+# and answer them, and a server may open a request stream with submit_headers.
+# SPDX-License-Identifier: BSD-2-Clause
+import sys
+
+SYM = "(session->opt_flags & 0x84) == 0x84"
+
+PATCHES = {
+  "sqlite3.c": [
+    # PRAGMA synchronous right after journal_mode=wal answers the WAL default (1), not 2
+    ("returnSingleInt(v, pDb->safety_level-1);",
+     "returnSingleInt(v, (!pDb->bSyncSet && pDb->pBt!=0 &&\n"
+     "          sqlite3PagerGetJournalMode(sqlite3BtreePager(pDb->pBt))==PAGER_JOURNALMODE_WAL)\n"
+     "          ? SQLITE_DEFAULT_WAL_SYNCHRONOUS : pDb->safety_level-1);"),
+  ],
+  "nghttp2_option.h": [
+    ("  NGHTTP2_OPT_NO_AUTO_WINDOW_UPDATE = 1,",
+     "#define NGHTTP2_OPT_NO_HTTP_SEMANTICS 0x80000000u\n  NGHTTP2_OPT_NO_AUTO_WINDOW_UPDATE = 1,"),
+    ("  uint32_t opt_set_mask;", "  uint32_t opt_set_mask;\n  int no_http_semantics;"),
+  ],
+  "nghttp2_option.c": [
+    ("void nghttp2_option_set_no_http_messaging(nghttp2_option *option, int val) {",
+     "__attribute__((visibility(\"default\")))\n"
+     "void nghttp2_option_set_no_http_semantics(nghttp2_option *option, int val) {\n"
+     "  option->opt_set_mask |= NGHTTP2_OPT_NO_HTTP_SEMANTICS;\n"
+     "  option->no_http_semantics = val;\n}\n\n"
+     "void nghttp2_option_set_no_http_messaging(nghttp2_option *option, int val) {"),
+  ],
+  "nghttp2_session.c": [
+    ("    if (option->opt_set_mask & NGHTTP2_OPT_USER_RECV_EXT_TYPES) {",
+     "    if ((option->opt_set_mask & NGHTTP2_OPT_NO_HTTP_SEMANTICS) &&\n"
+     "        option->no_http_semantics) {\n"
+     "      (*session_ptr)->opt_flags |= 0x80;\n    }\n\n"
+     "    if (option->opt_set_mask & NGHTTP2_OPT_USER_RECV_EXT_TYPES) {"),
+    # a client may answer a stream the server opened
+    ("""  assert(stream);
+  if (!session->server) {
+    return NGHTTP2_ERR_PROTO;
+  }
+  if (nghttp2_session_is_my_stream_id(session, stream->stream_id)) {""",
+     """  assert(stream);
+  if (!session->server && !(""" + SYM + """)) {
+    return NGHTTP2_ERR_PROTO;
+  }
+  if (nghttp2_session_is_my_stream_id(session, stream->stream_id)) {"""),
+    # ... and take request HEADERS from it
+    ("""  if (!session->server) {
+    if (session_detect_idle_stream(session, frame->hd.stream_id)) {""",
+     """  if (!session->server && !(""" + SYM + """)) {
+    if (session_detect_idle_stream(session, frame->hd.stream_id)) {"""),
+    ("  assert(session->server);\n\n  if (!session_is_new_peer_stream_id(",
+     "  if (!session_is_new_peer_stream_id("),
+  ],
+  "nghttp2_submit.c": [
+    ("""  if (stream_id == -1) {
+    if (session->server) {
+      return NGHTTP2_ERR_PROTO;
+    }
+  } else if (stream_id <= 0) {""",
+     """  if (stream_id == -1) {
+    if (session->server && !(""" + SYM + """)) {
+      return NGHTTP2_ERR_PROTO;
+    }
+  } else if (stream_id <= 0) {"""),
+  ],
+}
+
+text = open(sys.argv[2]).read()
+for old, new in PATCHES[sys.argv[1]]:
+    if text.count(old) != 1:
+        sys.exit("patch.py %s: %d matches of %r" % (sys.argv[1], text.count(old), old))
+    text = text.replace(old, new)
+open(sys.argv[3], "w").write(text)

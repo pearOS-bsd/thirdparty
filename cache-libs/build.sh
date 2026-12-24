@@ -103,7 +103,7 @@ b_sqlite() {
 	(cd "$WORK/obj/sqlite.ext" && shasum -a 256 -c "$HERE/sqlite-ext.sha256" >/dev/null) || die "sqlite extension sources differ"
 	rm -rf "$WORK/obj/sqlite"; mkdir -p "$WORK/obj/sqlite"
 	# Apple answers PRAGMA synchronous with the WAL default as soon as the journal is in WAL mode
-	python3 "$HERE/sqlite-patch.py" "$S/sqlite3.c" "$WORK/obj/sqlite/sqlite3.c" || die "sqlite patch failed"
+	python3 "$HERE/patch.py" sqlite3.c "$S/sqlite3.c" "$WORK/obj/sqlite/sqlite3.c" || die "sqlite patch failed"
 	cc_all "$WORK/obj/sqlite" "$fl0 -fblocks -DSQLITE_ENABLE_CARRAY -I$WORK/obj/sqlite -I$S -I$WORK/obj/sqlite.ext" "$HERE/compat/sqlite_apple.c"
 	cc_all "$WORK/obj/sqlite" "-DSQLITE_CORE -I$S" "$WORK/obj/sqlite.ext/csv.c"
 	link libsqlite3 "$WORK/obj/sqlite" 382 9.0.0
@@ -302,6 +302,10 @@ b_pcre() {
 b_nghttp2() {
 	tar_src nghttp2 https://github.com/nghttp2/nghttp2/releases/download/v1.68.1/nghttp2-1.68.1.tar.gz \
 		ceb434c1f9dfe2a9d305b6b797786fb9227484dfa88508d14ca1c50263db55d3
+	for f in option.h option.c session.c submit.c; do
+		[ -f "$S/lib/nghttp2_$f.orig" ] || cp "$S/lib/nghttp2_$f" "$S/lib/nghttp2_$f.orig"
+		python3 "$HERE/patch.py" nghttp2_$f "$S/lib/nghttp2_$f.orig" "$S/lib/nghttp2_$f" || die "nghttp2 patch failed"
+	done
 	ac_cv_type_uid_t=yes auto_make "$S" "$WORK/obj/nghttp2.build" lib --enable-lib-only
 	mkdir -p "$WORK/obj/nghttp2"; cp "$WORK"/obj/nghttp2.build/lib/.libs/*.o "$WORK/obj/nghttp2/"
 	link libapple_nghttp2 "$WORK/obj/nghttp2" 1.68.1 1
