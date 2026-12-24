@@ -101,8 +101,10 @@ b_sqlite() {
 		curl -fsSL --retry 3 -o "$WORK/obj/sqlite.ext/$(basename $f)" "https://raw.githubusercontent.com/sqlite/sqlite/version-3.51.0/$f" || die "no $f"
 	done
 	(cd "$WORK/obj/sqlite.ext" && shasum -a 256 -c "$HERE/sqlite-ext.sha256" >/dev/null) || die "sqlite extension sources differ"
-	rm -rf "$WORK/obj/sqlite"
-	cc_all "$WORK/obj/sqlite" "$fl0 -fblocks -DSQLITE_ENABLE_CARRAY -I$S -I$WORK/obj/sqlite.ext" "$HERE/compat/sqlite_apple.c"
+	rm -rf "$WORK/obj/sqlite"; mkdir -p "$WORK/obj/sqlite"
+	# Apple answers PRAGMA synchronous with the WAL default as soon as the journal is in WAL mode
+	python3 "$HERE/sqlite-patch.py" "$S/sqlite3.c" "$WORK/obj/sqlite/sqlite3.c" || die "sqlite patch failed"
+	cc_all "$WORK/obj/sqlite" "$fl0 -fblocks -DSQLITE_ENABLE_CARRAY -I$WORK/obj/sqlite -I$S -I$WORK/obj/sqlite.ext" "$HERE/compat/sqlite_apple.c"
 	cc_all "$WORK/obj/sqlite" "-DSQLITE_CORE -I$S" "$WORK/obj/sqlite.ext/csv.c"
 	link libsqlite3 "$WORK/obj/sqlite" 382 9.0.0
 	echo "SQLite is in the public domain: https://www.sqlite.org/copyright.html" > "$DST/usr/share/doc/cache-libs/sqlite.LICENSE"
