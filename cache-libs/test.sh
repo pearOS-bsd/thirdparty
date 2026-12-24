@@ -41,7 +41,8 @@ sqlite_private:libsqlite3:-fblocks -lsqlite3
 libcrypto:libcrypto.46:
 mecab:libmecab:
 cups:libcups.2:-lcups
-curl:libcurl.4:-lcurl"
+curl:libcurl.4:-lcurl
+coretls:libcoretls_cfhelpers:"
 
 status=0
 printf '%s\n' "$LIST" > "$T/list"

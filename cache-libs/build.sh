@@ -395,6 +395,19 @@ b_mecab() {
 	licence mecab "$S/mecab/BSD"
 }
 
+# libcoretls_cfhelpers: the Security.framework side of Apple's coreTLS (libcoretls itself needs
+# corecrypto's headers and is not built).
+b_coretls_cfhelpers() {
+	apple_src coretls coreTLS-167 0e31699de32c98122ded49d0fd2f2cd37b704324
+	od=$WORK/obj/cfhelpers; rm -rf "$od"; mkdir -p "$od"
+	fl0="-D__ASSERT_MACROS_DEFINE_VERSIONS_WITHOUT_UNDERSCORES=1 -include Security/SecCertificatePriv.h -include Security/SecECKey.h -include Security/SecRSAKey.h -I$HERE/compat/coretls -I$HERE/compat -I$S/coretls_cfhelpers -I$S/lib -I$S/lib/headers"
+	cc_all "$od" "$fl0" "$S"/coretls_cfhelpers/*.c "$S/lib/sslMemory.c"
+	printf 'const unsigned char coretls_cfhelpersVersionString[] = "@(#)PROGRAM:coretls_cfhelpers  PROJECT:coreTLS-167\\n";\nconst double coretls_cfhelpersVersionNumber = 167.;\n' > "$od/version.c"
+	cc_all "$od" "" "$od/version.c"
+	link libcoretls_cfhelpers "$od" 1.0.0 1.0.0 -framework Security -framework CoreFoundation -lcoretls
+	licence coretls "$S/coretls_cfhelpers/tls_helpers.c"
+}
+
 # libcups: Apple's cups project.
 b_cups() {
 	apple_src cups cups-522.4 1ad81db3e0d8d58e4059316b7901622c186f4970
@@ -428,7 +441,7 @@ b_curl() {
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls_cfhelpers"
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"
