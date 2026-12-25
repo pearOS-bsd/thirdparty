@@ -149,6 +149,10 @@ b_ncurses() {
 		alias_lib "lib$p.5.4" "lib$p"
 	done
 	licence ncurses "$S/ncurses/README"
+	# /usr/share/terminfo, as the Mac has it (hex directories): less, more, ul and everything else on curses read it
+	mkdir -p "$DST/usr/share/terminfo"
+	/usr/bin/tic -o "$DST/usr/share/terminfo" "$S/ncurses/misc/terminfo.src" 2>"$WORK/obj/tic.log" || { tail -5 "$WORK/obj/tic.log" >&2; die "tic"; }
+	[ -f "$DST/usr/share/terminfo/78/xterm-256color" ] || die "terminfo: no 78/xterm-256color"
 }
 
 b_libedit() {

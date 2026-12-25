@@ -16,5 +16,7 @@ Coverage is in `work/report/*.summary`, names still missing in `work/report/*.mi
 The measured status of every library is in the docs repository,
 `development/CACHE-LIBS-OPEN.md`.  Sources: [PROVENANCE.md](PROVENANCE.md).
 
+The `ncurses` step also compiles the terminal database (`usr/share/terminfo`) from the same source.
+
 `compat/` holds our own declarations for the private headers the sources include, and the
 few names Apple's binaries export that the published sources do not define.
