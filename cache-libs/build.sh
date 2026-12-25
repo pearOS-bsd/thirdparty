@@ -486,7 +486,13 @@ b_libipsec() {
 }
 
 # libiconv.2, libcharset.1 and libresolv.9: the build scripts of pearOS-bsd/libsystem, not a copy of them.
-libsystem_src() { git_src libsystem main "$LIBSYSTEM_COMMIT" https://github.com/pearOS-bsd/libsystem.git; }
+# (fetched by commit: main moves on, the revision built stays the one tested)
+libsystem_src() {
+	S=$WORK/src/libsystem
+	[ "$(git -C "$S" rev-parse HEAD 2>/dev/null)" = "$LIBSYSTEM_COMMIT" ] && return 0
+	rm -rf "$S"; git init -q "$S" && git -C "$S" fetch -q --depth 1 https://github.com/pearOS-bsd/libsystem.git "$LIBSYSTEM_COMMIT" &&
+		git -C "$S" -c advice.detachedHead=false checkout -q FETCH_HEAD || die "fetch of libsystem failed"
+}
 b_libiconv() {
 	libsystem_src
 	CC="$CC $BASEFLAGS" sh "$S/src/libiconv/build.sh" "$WORK/obj/libiconv" || die "libiconv"
@@ -507,7 +513,7 @@ b_libresolv() {
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
 ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls_cfhelpers libmd libxo libsbuf libipsec libiconv libresolv"
-LIBSYSTEM_COMMIT=efccc9532b61593d5d96649df77e082643bc4c98
+LIBSYSTEM_COMMIT=60d835eaf9c13f83a8b901648898fc1eeb635275
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"
