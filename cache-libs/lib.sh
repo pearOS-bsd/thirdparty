@@ -31,7 +31,7 @@ tar_src() {
 	S=$WORK/src/$1
 	[ -d "$S" ] && return 0
 	f=$WORK/src/$1.tar
-	curl -fsSL --retry 3 -o "$f" "$2" || die "download of $1 failed"
+	curl -fsSL --retry 3 --connect-timeout 30 --max-time 600 --speed-limit 1000 --speed-time 60 -o "$f" "$2" || die "download of $1 failed"
 	got=$(shasum -a 256 "$f" | cut -d' ' -f1)
 	[ "$got" = "$3" ] || die "$1: wrong checksum $got"
 	mkdir -p "$S.tmp" && tar -C "$S.tmp" --strip-components 1 -xf "$f" && mv "$S.tmp" "$S"
@@ -39,7 +39,7 @@ tar_src() {
 
 # sha_file DEST URL SHA256: one pinned source file.
 sha_file() {
-	[ -s "$1" ] || curl -fsSL --retry 3 -o "$1" "$2" || die "download failed: $2"
+	[ -s "$1" ] || curl -fsSL --retry 3 --connect-timeout 30 --max-time 600 --speed-limit 1000 --speed-time 60 -o "$1" "$2" || die "download failed: $2"
 	got=$(shasum -a 256 "$1" | cut -d' ' -f1)
 	[ "$got" = "$3" ] || die "$1: wrong checksum $got"
 }
@@ -50,7 +50,7 @@ XNU_TAG=xnu-12377.121.6
 xnu_file() {
 	[ -s "$2" ] && return 0
 	mkdir -p "$(dirname "$2")"
-	curl -fsSL --retry 3 -o "$2" "https://raw.githubusercontent.com/apple-oss-distributions/xnu/$XNU_TAG/$1" || die "no xnu file $1"
+	curl -fsSL --retry 3 --connect-timeout 30 --max-time 600 --speed-limit 1000 --speed-time 60 -o "$2" "https://raw.githubusercontent.com/apple-oss-distributions/xnu/$XNU_TAG/$1" || die "no xnu file $1"
 }
 
 # xnu_header PATH (of osfmk) and bsd_header PATH (of bsd).

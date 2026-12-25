@@ -98,7 +98,7 @@ b_sqlite() {
 	# intarray and csv are in SQLite's source tree, outside the amalgamation (both public domain)
 	mkdir -p "$WORK/obj/sqlite.ext"
 	for f in src/test_intarray.c src/test_intarray.h ext/misc/csv.c; do
-		curl -fsSL --retry 3 -o "$WORK/obj/sqlite.ext/$(basename $f)" "https://raw.githubusercontent.com/sqlite/sqlite/version-3.51.0/$f" || die "no $f"
+		curl -fsSL --retry 3 --connect-timeout 30 --max-time 600 --speed-limit 1000 --speed-time 60 -o "$WORK/obj/sqlite.ext/$(basename $f)" "https://raw.githubusercontent.com/sqlite/sqlite/version-3.51.0/$f" || die "no $f"
 	done
 	(cd "$WORK/obj/sqlite.ext" && shasum -a 256 -c "$HERE/sqlite-ext.sha256" >/dev/null) || die "sqlite extension sources differ"
 	rm -rf "$WORK/obj/sqlite"; mkdir -p "$WORK/obj/sqlite"
