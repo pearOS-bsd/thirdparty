@@ -28,6 +28,11 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libcrypto.46, libssl.48 | LibreSSL release (openbsd.org) | 3.3.6 | 3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a | OpenSSL / ISC |
 | libmecab | taku910/mecab | 0.996 | 61b90ba6e669dc2d7d533d4a80d206f3b31d52b1 | BSD (of its three) |
 | libcoretls_cfhelpers | apple-oss-distributions/coretls (coretls_cfhelpers, lib/sslMemory.c) | coreTLS-167 | 0e31699de32c98122ded49d0fd2f2cd37b704324 | APSL-2.0 |
+| libmd | apple-oss-distributions/libmd | libmd-7 | 284a3c2082134e5edf694197e07c6c74f7e45768 | BSD / Beerware; sha0c.c is SSLeay |
+| libxo | Juniper/libxo (Apple publishes none) | 1.6.0 | eb95553147d020b8e1bd04797e757cb1fc8f787f | BSD-2 |
+| libsbuf | freebsd/freebsd-src `sys/kern/subr_sbuf.c`, `subr_prf.c`, `sys/sys/sbuf.h` | release/14.0.0 | SHA-256 in `build.sh` | BSD-2 |
+| libipsec.A | apple-oss-distributions/ipsec (`ipsec-tools/libipsec`) | ipsec-1125 | 40d0e7aa01326d93716d58f4545795d270115779 | BSD-3 (KAME) |
+| libiconv.2, libcharset.1, i18n modules, libresolv.9 | pearOS-bsd/libsystem (`src/libiconv`, `src/libresolv`, Apple's sources in its `upstream/`) | `LIBSYSTEM_COMMIT` in `build.sh` | as above | BSD |
 | intarray, csv in libsqlite3 | sqlite/sqlite | version-3.51.0 | sqlite-ext.sha256 | public domain |
 | libcups.2 | apple-oss-distributions/cups | cups-522.4 | 1ad81db3e0d8d58e4059316b7901622c186f4970 | Apache 2.0 with exceptions |
 | libcurl.4 | apple-oss-distributions/curl | curl-166.0.0.0.1 | 5bd44caa14c16b8fcc2274537b0f51884b23af36 | curl (MIT style) |

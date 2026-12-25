@@ -37,6 +37,13 @@ tar_src() {
 	mkdir -p "$S.tmp" && tar -C "$S.tmp" --strip-components 1 -xf "$f" && mv "$S.tmp" "$S"
 }
 
+# sha_file DEST URL SHA256: one pinned source file.
+sha_file() {
+	[ -s "$1" ] || curl -fsSL --retry 3 -o "$1" "$2" || die "download failed: $2"
+	got=$(shasum -a 256 "$1" | cut -d' ' -f1)
+	[ "$got" = "$3" ] || die "$1: wrong checksum $got"
+}
+
 XNU_TAG=xnu-12377.121.6
 
 # xnu_file PATH DEST: one header of Apple's xnu that the SDK does not ship.

@@ -438,10 +438,76 @@ b_curl() {
 	licence curl "$S/curl/COPYING"
 }
 
+# md.h: Apple's libmd project is the FreeBSD *hl.c wrappers over CommonCrypto, generated
+# from one template, plus SHA-0.
+b_libmd() {
+	apple_src libmd libmd-7 284a3c2082134e5edf694197e07c6c74f7e45768
+	gen=$WORK/obj/libmd.gen; mkdir -p "$gen"
+	SRCROOT=$S BUILT_PRODUCTS_DIR=$gen sh "$S/xcodescripts/generate_sources.sh" || die "libmd: generate_sources"
+	cc_all "$WORK/obj/libmd" "-I$HERE/compat -I$S/libmd -I$S/include" "$gen"/*hl.c "$S/libmd/sha0c.c"
+	link libmd "$WORK/obj/libmd" 1.0.0 1.0.0
+	licence libmd "$S/libmd.txt"
+}
+
+# Apple publishes no libxo project: Juniper's libxo (FreeBSD's contrib/libxo is the same release).
+b_libxo() {
+	git_src libxo 1.6.0 eb95553147d020b8e1bd04797e757cb1fc8f787f https://github.com/Juniper/libxo.git
+	cc_all "$WORK/obj/libxo" "-I$HERE/compat/xo -I$S -I$S/libxo" \
+		"$S/libxo/libxo.c" "$S/libxo/xo_encoder.c" "$S/libxo/xo_syslog.c" "$HERE/compat/xo_apple.c"
+	link libxo "$WORK/obj/libxo" 1.0.0 1.0.0
+	licence libxo "$S/Copyright"
+}
+
+# Apple publishes no libsbuf project: FreeBSD's userland sbuf(9) under macOS's usbuf names.
+b_libsbuf() {
+	S=$WORK/src/libsbuf; mkdir -p "$S/sys"
+	fbsd=https://raw.githubusercontent.com/freebsd/freebsd-src/release/14.0.0
+	sha_file "$S/subr_sbuf.c" "$fbsd/sys/kern/subr_sbuf.c" fb021c5f3db0b98cce5e66f18c360187b948a6856dc3e496fe5ee831714951c7
+	sha_file "$S/subr_prf.c" "$fbsd/sys/kern/subr_prf.c" b5ce72b4fb39458b83fda827633d285f4a86304dde6b95e139cc99cad26d7516
+	sha_file "$S/sys/sbuf.h" "$fbsd/sys/sys/sbuf.h" 082c21f6423f5f5bb5ea11d68a2062a6f0730cabe8d92d8e16d238268e871741
+	cc_all "$WORK/obj/libsbuf" "-I$HERE/compat/sbuf -I$S -include $HERE/compat/usbuf_names.h" "$S/subr_sbuf.c" "$S/subr_prf.c"
+	link libsbuf "$WORK/obj/libsbuf" 1.0.0 1.0.0
+	sed -n '1,/\*\//p' "$S/subr_sbuf.c" > "$S/LICENSE"
+	licence libsbuf "$S/LICENSE"
+}
+
+b_libipsec() {
+	apple_src ipsec ipsec-1125 40d0e7aa01326d93716d58f4545795d270115779
+	L=$S/ipsec-tools/libipsec; gen=$WORK/obj/ipsec.gen; mkdir -p "$gen"
+	xcrun bison -y -p __libipsec -d -o "$gen/y.tab.c" "$L/policy_parse.y" || die "bison"
+	cp "$gen/y.tab.h" "$gen/y_tab.h" 2>/dev/null
+	xcrun flex -P__libipsec -o"$gen/policy_token.c" "$L/policy_token.l" || die "flex"
+	cc_all "$WORK/obj/libipsec" "-D__APPLE_API_PRIVATE -DHAVE_CONFIG_H -DIPSEC_DEBUG -DINET6 -I$gen -I$L -I$S/ipsec-tools/Common -I$S/ipsec-tools/racoon" \
+		"$L/ipsec_dump_policy.c" "$L/ipsec_get_policylen.c" "$L/ipsec_strerror.c" "$gen/y.tab.c" "$gen/policy_token.c"
+	link libipsec.A "$WORK/obj/libipsec" 300.0.0 1.0.0
+	alias_lib libipsec.A libipsec
+	sed -n '1,/\*\//p' "$L/ipsec_strerror.c" > "$gen/LICENSE"
+	licence libipsec "$gen/LICENSE"
+}
+
+# libiconv.2, libcharset.1 and libresolv.9: the build scripts of pearOS-bsd/libsystem, not a copy of them.
+libsystem_src() { git_src libsystem main "$LIBSYSTEM_COMMIT" https://github.com/pearOS-bsd/libsystem.git; }
+b_libiconv() {
+	libsystem_src
+	CC="$CC $BASEFLAGS" sh "$S/src/libiconv/build.sh" "$WORK/obj/libiconv" || die "libiconv"
+	cp -R "$WORK"/obj/libiconv/usr/lib/*.dylib "$WORK/obj/libiconv/usr/lib/i18n" "$DST/usr/lib/"
+	alias_lib libiconv.2 libiconv
+	alias_lib libcharset.1 libcharset
+	licence libiconv "$S/upstream/libiconv/citrus/iconv.c"
+}
+b_libresolv() {
+	libsystem_src
+	CC="$CC $BASEFLAGS" sh "$S/src/libresolv/build.sh" "$WORK/obj/libresolv" || die "libresolv"
+	cp "$WORK/obj/libresolv/usr/lib/libresolv.9.dylib" "$DST/usr/lib/"
+	alias_lib libresolv.9 libresolv
+	licence libresolv "$S/upstream/libresolv/res_init.c"
+}
+
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls_cfhelpers"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls_cfhelpers libmd libxo libsbuf libipsec libiconv libresolv"
+LIBSYSTEM_COMMIT=efccc9532b61593d5d96649df77e082643bc4c98
 failed=""
 for t in ${*:-$ALL}; do
 	echo "=== $t"

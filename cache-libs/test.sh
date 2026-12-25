@@ -42,7 +42,13 @@ libcrypto:libcrypto.46:
 mecab:libmecab:
 cups:libcups.2:-lcups
 curl:libcurl.4:-lcurl
-coretls:libcoretls_cfhelpers:"
+coretls:libcoretls_cfhelpers:
+libmd:libmd:-lmd
+libxo:libxo:-lxo
+libsbuf:libsbuf:-lsbuf
+libipsec:libipsec.A:-lipsec
+libiconv:libiconv.2:-liconv
+libresolv:libresolv.9:-lresolv"
 
 status=0
 printf '%s\n' "$LIST" > "$T/list"
