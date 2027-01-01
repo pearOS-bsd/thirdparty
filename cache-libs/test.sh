@@ -43,6 +43,7 @@ mecab:libmecab:
 cups:libcups.2:-lcups
 curl:libcurl.4:-lcurl
 coretls:libcoretls_cfhelpers:
+coretls_handshake:libcoretls:-I$WORK/src/coretls/lib -I$WORK/src/coretls/tls_test/test-certs -I$HERE/compat/coretls -framework Security -framework CoreFoundation
 libmd:libmd:-lmd
 libxo:libxo:-lxo
 libsbuf:libsbuf:-lsbuf
