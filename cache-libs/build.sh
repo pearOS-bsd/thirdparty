@@ -399,16 +399,41 @@ b_mecab() {
 	licence mecab "$S/mecab/BSD"
 }
 
-# libcoretls_cfhelpers: the Security.framework side of Apple's coreTLS (libcoretls itself needs
-# corecrypto's headers and is not built).
-b_coretls_cfhelpers() {
+# libcoretls and libcoretls_cfhelpers: Apple's coreTLS.  corecrypto's headers are private:
+# compat/coretls/corecrypto holds our own, over what libcorecrypto exports.
+coretls_src() {
 	apple_src coretls coreTLS-167 0e31699de32c98122ded49d0fd2f2cd37b704324
+	for n in sslCrypto.c tls_handshake_priv.h; do
+		f=$S/lib/$n
+		[ -f "$f.orig" ] || cp "$f" "$f.orig"
+		python3 "$HERE/patch.py" "$n" "$f.orig" "$f" || die "coretls patch failed"
+	done
+	fl0="-D__ASSERT_MACROS_DEFINE_VERSIONS_WITHOUT_UNDERSCORES=1 -include Security/SecCertificatePriv.h -include Security/SecECKey.h -include Security/SecRSAKey.h -include sys/stat.h -I$HERE/compat/coretls -I$HERE/compat -I$S/coretls_cfhelpers -I$S/lib -I$S/lib/headers"
+	# Apple publishes tls_metrics.c and .h empty: the two calls are left out
+	fl0="$fl0 -Dtls_metric_destroyed(x)=((void)(x)) -Dtls_metric_client_finished(x)=((void)(x))"
+}
+
+b_coretls() {
+	coretls_src
+	od=$WORK/obj/coretls; rm -rf "$od"; mkdir -p "$od"
+	# the target links these static libraries of the same project
+	for t in coretls coretls_ciphersuites coretls_handshake coretls_record coretls_stream_parser; do
+		pbx "$od" "$fl0 -fblocks" "$S/coretls.xcodeproj" $t
+	done
+	printf 'const unsigned char coretlsVersionString[] = "@(#)PROGRAM:coretls  PROJECT:coreTLS-167\\n";\nconst double coretlsVersionNumber = 167.;\n' > "$od/version.c"
+	cc_all "$od" "" "$od/version.c"
+	link libcoretls "$od" 1.0.0 1.0.0
+	licence coretls "$S/lib/sslMemory.c"
+}
+
+b_coretls_cfhelpers() {
+	coretls_src
+	b_need libcoretls
 	od=$WORK/obj/cfhelpers; rm -rf "$od"; mkdir -p "$od"
-	fl0="-D__ASSERT_MACROS_DEFINE_VERSIONS_WITHOUT_UNDERSCORES=1 -include Security/SecCertificatePriv.h -include Security/SecECKey.h -include Security/SecRSAKey.h -I$HERE/compat/coretls -I$HERE/compat -I$S/coretls_cfhelpers -I$S/lib -I$S/lib/headers"
 	cc_all "$od" "$fl0" "$S"/coretls_cfhelpers/*.c "$S/lib/sslMemory.c"
 	printf 'const unsigned char coretls_cfhelpersVersionString[] = "@(#)PROGRAM:coretls_cfhelpers  PROJECT:coreTLS-167\\n";\nconst double coretls_cfhelpersVersionNumber = 167.;\n' > "$od/version.c"
 	cc_all "$od" "" "$od/version.c"
-	link libcoretls_cfhelpers "$od" 1.0.0 1.0.0 -framework Security -framework CoreFoundation -lcoretls
+	link libcoretls_cfhelpers "$od" 1.0.0 1.0.0 -framework Security -framework CoreFoundation "$DST/usr/lib/libcoretls.dylib"
 	licence coretls "$S/coretls_cfhelpers/tls_helpers.c"
 }
 
@@ -516,7 +541,7 @@ b_libresolv() {
 # b_need NAME: a library this one links with must exist.
 b_need() { [ -f "$DST/usr/lib/$1.dylib" ] || die "build $1 first"; }
 
-ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls_cfhelpers libmd libxo libsbuf libipsec libiconv libresolv"
+ALL="zlib bzip2 expat xz sqlite libffi ncurses libedit libxml2 libxslt libarchive xar libpcap libutil pcre nghttp2 cmark libbsm libpam libressl mecab cups curl coretls coretls_cfhelpers libmd libxo libsbuf libipsec libiconv libresolv"
 LIBSYSTEM_COMMIT=60d835eaf9c13f83a8b901648898fc1eeb635275
 failed=""
 for t in ${*:-$ALL}; do

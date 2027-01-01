@@ -27,7 +27,7 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libpam.2 | apple-oss-distributions/OpenPAM | OpenPAM-35 | 4109ed3e83de0ff27e0e5b8a2be9cf911ffda483 | BSD-3 |
 | libcrypto.46, libssl.48 | LibreSSL release (openbsd.org) | 3.3.6 | 3f28849365e1190db2baf9014ff9686012c25b1ca6df8b3a085f789e24fe4b9a | OpenSSL / ISC |
 | libmecab | taku910/mecab | 0.996 | 61b90ba6e669dc2d7d533d4a80d206f3b31d52b1 | BSD (of its three) |
-| libcoretls_cfhelpers | apple-oss-distributions/coretls (coretls_cfhelpers, lib/sslMemory.c) | coreTLS-167 | 0e31699de32c98122ded49d0fd2f2cd37b704324 | APSL-2.0 |
+| libcoretls, libcoretls_cfhelpers | apple-oss-distributions/coretls (lib, coretls_cfhelpers) | coreTLS-167 | 0e31699de32c98122ded49d0fd2f2cd37b704324 | APSL-2.0 |
 | libmd | apple-oss-distributions/libmd | libmd-7 | 284a3c2082134e5edf694197e07c6c74f7e45768 | BSD / Beerware; sha0c.c is SSLeay |
 | libxo | Juniper/libxo (Apple publishes none) | 1.6.0 | eb95553147d020b8e1bd04797e757cb1fc8f787f | BSD-2 |
 | libsbuf | freebsd/freebsd-src `sys/kern/subr_sbuf.c`, `subr_prf.c`, `sys/sys/sbuf.h` | release/14.0.0 | SHA-256 in `build.sh` | BSD-2 |
@@ -37,11 +37,19 @@ work directory and refuses any other revision.  `exports/*.exp` hold only symbol
 | libcups.2 | apple-oss-distributions/cups | cups-522.4 | 1ad81db3e0d8d58e4059316b7901622c186f4970 | Apache 2.0 with exceptions |
 | libcurl.4 | apple-oss-distributions/curl | curl-166.0.0.0.1 | 5bd44caa14c16b8fcc2274537b0f51884b23af36 | curl (MIT style) |
 
+coreTLS: not every file of Apple's release carries the APSL notice (for example
+`lib/tls_record.c`, `lib/tls_handshake.c`: an Apple copyright line only), so the sources are
+fetched like the others and not copied into this repository.  corecrypto's headers are private:
+`compat/coretls/corecrypto` declares, in our own words, the part of the ABI coreTLS uses (from
+the calls in coreTLS and from pearOS's libcorecrypto; no Apple header was used).
+
 Headers only, at build time: apple-oss-distributions/xnu `xnu-12377.121.6` (APSL 2.0),
 CommonCrypto `CommonCrypto-600035` (APSL 2.0), ICU `ICU-76142.5.1.200` (Unicode licence).
 `compat/quarantine.h` comes from our own `libsystem` shim.
 
 `patch.py` changes upstream sources at build time (never the pinned source itself) where Apple's
 libraries behave differently: `PRAGMA synchronous` in WAL mode (SQLite), `no_http_semantics`
-(nghttp2), an AES-GCM IV given to `EVP_*Init` (LibreSSL).  `compat/coretls/` holds our own
+(nghttp2), an AES-GCM IV given to `EVP_*Init` (LibreSSL).  In coreTLS it swaps the calls that
+exist only in Apple's private corecrypto headers (DH group and shared secret) for exported ones
+and drops SSL error codes that the public SDK already has.  `compat/coretls/` holds our own
 declarations of the Security calls coreTLS uses that the public SDK does not list.

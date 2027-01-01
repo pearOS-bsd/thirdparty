@@ -24,6 +24,36 @@ PATCHES = {
      "          sqlite3PagerGetJournalMode(sqlite3BtreePager(pDb->pBt))==PAGER_JOURNALMODE_WAL)\n"
      "          ? SQLITE_DEFAULT_WAL_SYNCHRONOUS : pDb->safety_level-1);"),
   ],
+  # coreTLS calls corecrypto functions that only Apple's private headers have
+  # (CCDH_GP_PRIME and friends, cczp_init, ccdh_compute_key); the same work through names
+  # libcorecrypto exports.
+  "sslCrypto.c": [
+    ("    CCDH_GP_N(gp) = n;\n"
+     "    require_noerr(ortn=ccn_read_uint(n, CCDH_GP_PRIME(gp), prime->length, prime->data), errOut);\n"
+     "    cczp_init(CCDH_GP_ZP(gp));\n"
+     "    CCDH_GP_L(gp) = 0;\n"
+     "    require_noerr(ortn=ccn_read_uint(n, CCDH_GP_G(gp),generator->length, generator->data), errOut);\n",
+     "    require_noerr(ortn=ccdh_init_gp_from_bytes(gp, n, prime->length, prime->data,\n"
+     "        generator->length, generator->data, 0, NULL, 0), errOut);\n"),
+    ("    require_noerr(ccdh_compute_key(dhKey, pubKey, r), errOut);\n\n"
+     "    ccn_write_uint(n, r, &preMasterSecret->length, preMasterSecret->data);\n"
+     "    size_t out_size = ccn_write_uint_size(n, r);\n"
+     "    if(out_size < preMasterSecret->length)\n"
+     "        preMasterSecret->length=out_size;\n",
+     "    size_t zlen = len;\n"
+     "    require_noerr(ccdh_compute_shared_secret(dhKey, pubKey, &zlen, (uint8_t *)r, ccrng(NULL)), errOut);\n"
+     "    /* RFC 5246 8.1.2: leading zero bytes are not part of the premaster secret */\n"
+     "    const uint8_t *z = (const uint8_t *)r;\n"
+     "    while (zlen > 1 && !*z) { z++; zlen--; }\n"
+     "    memcpy(preMasterSecret->data, z, zlen);\n"
+     "    preMasterSecret->length = zlen;\n"),
+  ],
+  # Apple's internal SDK lacks these SSL error codes in SecBase.h; the public one has them.
+  "tls_handshake_priv.h": [
+    ("enum {\n    errSSLSuccess", "#include <Security/SecBase.h>\n"
+     "enum { errSSLSuccess = 0, errSSLUnimplemented = -4, errSSLParam = -50, errSSLAllocate = -108 };\n#if 0\nenum {\n    errSSLSuccess"),
+    ("/* weak ephemeral dh key  */\n\n};\n", "/* weak ephemeral dh key  */\n\n};\n#endif\n"),
+  ],
   "nghttp2_option.h": [
     ("  NGHTTP2_OPT_NO_AUTO_WINDOW_UPDATE = 1,",
      "#define NGHTTP2_OPT_NO_HTTP_SEMANTICS 0x80000000u\n  NGHTTP2_OPT_NO_AUTO_WINDOW_UPDATE = 1,"),
