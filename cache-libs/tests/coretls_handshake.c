@@ -278,6 +278,17 @@ int main(void) {
 		{ "dhe-rsa-aes256-cbc-sha", 0x0039, 0x303, 0x303, 0, 0, 0 },
 		{ "minimum above maximum", 0, 0x303, 0x303, 0, 0, 0 },
 	};
+	{	/* names that the published sources lack */
+		int (*get)(tls_handshake_t) = (int (*)(tls_handshake_t))dlsym(h, "tls_handshake_get_session_warning");
+		int (*set)(tls_handshake_t, int) = (int (*)(tls_handshake_t, int))dlsym(h, "tls_handshake_set_session_warning");
+		tls_handshake_t (*mk)(bool, bool, const char *) = (tls_handshake_t (*)(bool, bool, const char *))dlsym(h, "tls_handshake_create_for_caller");
+		if (!get || !set || !mk) { printf("no session warning calls\n"); return 1; }
+		tls_handshake_t t = mk(false, false, "test");
+		printf("warning %d", get(t));
+		printf(" set %d", set(t, -10));
+		printf(" then %d\n", get(t));
+		p_tls_handshake_destroy(t);
+	}
 	for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++) {
 		struct cas c = cases[i];
 		check("cache", (C.cache = p_tls_cache_create()) && (S.cache = p_tls_cache_create()) ? 0 : -1);

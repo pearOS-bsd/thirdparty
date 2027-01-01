@@ -53,6 +53,8 @@ PATCHES = {
     ("enum {\n    errSSLSuccess", "#include <Security/SecBase.h>\n"
      "enum { errSSLSuccess = 0, errSSLUnimplemented = -4, errSSLParam = -50, errSSLAllocate = -108 };\n#if 0\nenum {\n    errSSLSuccess"),
     ("/* weak ephemeral dh key  */\n\n};\n", "/* weak ephemeral dh key  */\n\n};\n#endif\n"),
+    # Apple's newer coreTLS keeps a warning for the session (compat/coretls_apple.c)
+    ("    bool                advanceHandshake;", "    int                 sessionWarning;\n    bool                advanceHandshake;"),
   ],
   "nghttp2_option.h": [
     ("  NGHTTP2_OPT_NO_AUTO_WINDOW_UPDATE = 1,",

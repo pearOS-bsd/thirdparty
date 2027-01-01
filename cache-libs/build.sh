@@ -421,6 +421,7 @@ b_coretls() {
 		pbx "$od" "$fl0 -fblocks" "$S/coretls.xcodeproj" $t
 	done
 	printf 'const unsigned char coretlsVersionString[] = "@(#)PROGRAM:coretls  PROJECT:coreTLS-167\\n";\nconst double coretlsVersionNumber = 167.;\n' > "$od/version.c"
+	cc_all "$od" "$fl0 -fblocks" "$HERE/compat/coretls_apple.c"
 	cc_all "$od" "" "$od/version.c"
 	link libcoretls "$od" 1.0.0 1.0.0
 	licence coretls "$S/lib/sslMemory.c"
